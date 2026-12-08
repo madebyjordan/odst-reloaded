@@ -1,0 +1,196 @@
+; Halo 3: ODST Native PC Port — Per-User Windows Installer (NSIS 3, Unicode, zero UAC)
+;
+; Installs to %LOCALAPPDATA%\Programs\Halo 3 ODST without requiring administrator privileges.
+; User game data (%LOCALAPPDATA%\halo3-odst) and config (%APPDATA%\halo3-odst\halo3_odst.ini) are
+; preserved across upgrades and uninstalls.
+;
+; Invoked by port/build/container/build.sh:
+;   makensis -DAPP_VERSION=... -DSTAGE_DIR=... -DICON_FILE=... -DOUT_FILE=... halo3-odst-installer.nsi
+
+Unicode True
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+SetDateSave off
+
+!include "MUI2.nsh"
+!include "FileFunc.nsh"
+!include "Sections.nsh"
+
+!ifndef APP_VERSION
+  !define APP_VERSION "0.0.0"
+!endif
+!ifndef STAGE_DIR
+  !error "STAGE_DIR must be defined"
+!endif
+!ifndef ICON_FILE
+  !error "ICON_FILE must be defined"
+!endif
+!ifndef OUT_FILE
+  !define OUT_FILE "Halo3ODST-Setup.exe"
+!endif
+
+!define APP_NAME "Halo 3: ODST"
+!define APP_FULL_NAME "Halo 3: ODST (Native PC Port)"
+!define APP_PUBLISHER "Halo 3: ODST PC Port"
+!define SHORTCUT_NAME "Halo 3 ODST"
+!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Halo3ODSTPCPort"
+!define SHORTCUT_REV 1
+
+Var IsUpgrade
+Var PrevShortcutRev
+
+Name "${APP_NAME} ${APP_VERSION}"
+Caption "${APP_FULL_NAME} Setup"
+OutFile "${OUT_FILE}"
+InstallDir "$LOCALAPPDATA\Programs\Halo 3 ODST"
+InstallDirRegKey HKCU "${UNINST_KEY}" "InstallLocation"
+BrandingText "${APP_FULL_NAME}"
+ShowInstDetails nevershow
+ShowUnInstDetails nevershow
+
+; Modern UI configuration
+!define MUI_ICON "${ICON_FILE}"
+!define MUI_UNICON "${ICON_FILE}"
+!define MUI_ABORTWARNING
+
+!define MUI_WELCOMEPAGE_TITLE "Welcome to ${APP_NAME} Setup"
+!define MUI_WELCOMEPAGE_TEXT "This wizard will install ${APP_FULL_NAME} (${APP_VERSION}) for your user account — no administrator permissions required.$\r$\n$\r$\nAfter installation, the launcher will guide you through selecting your retail ${APP_NAME} Disc 1 image and preparing your local game data.$\r$\n$\r$\nClick Next to continue."
+
+!define MUI_FINISHPAGE_TITLE "${APP_NAME} is Installed"
+!define MUI_FINISHPAGE_TEXT "${APP_FULL_NAME} has been installed.$\r$\n$\r$\nClick Finish to launch ${APP_NAME} and complete one-time disc setup."
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Halo3ODST.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Launch ${APP_NAME}"
+
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+
+!insertmacro MUI_LANGUAGE "English"
+
+Section "${APP_NAME} (Required)" SecMain
+  SectionIn RO
+  SetShellVarContext current
+  SetOutPath "$INSTDIR"
+
+  ; Install launcher, metadata, and bin/ tools
+  File "${STAGE_DIR}\Halo3ODST.exe"
+  File "${STAGE_DIR}\recomplauncher.json"
+  File "${STAGE_DIR}\VERSION"
+  File "${STAGE_DIR}\SHADER_ABI"
+  File "${STAGE_DIR}\BUILD_MANIFEST.txt"
+
+  SetOutPath "$INSTDIR\bin"
+  File /r "${STAGE_DIR}\bin\*.*"
+
+  SetOutPath "$INSTDIR"
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+
+  ; Start Menu shortcuts: on updates, only refresh shortcuts that still exist
+  ; (unless a future release bumps SHORTCUT_REV to introduce new or renamed entries).
+  IntCmp $IsUpgrade 0 create_sm_shortcuts
+  IntCmp $PrevShortcutRev ${SHORTCUT_REV} refresh_sm_shortcuts create_sm_shortcuts refresh_sm_shortcuts
+
+  create_sm_shortcuts:
+  CreateDirectory "$SMPROGRAMS\${SHORTCUT_NAME}"
+  CreateShortcut "$SMPROGRAMS\${SHORTCUT_NAME}\${SHORTCUT_NAME}.lnk" "$INSTDIR\Halo3ODST.exe" "" "$INSTDIR\Halo3ODST.exe" 0
+  CreateShortcut "$SMPROGRAMS\${SHORTCUT_NAME}\${SHORTCUT_NAME} Setup.lnk" "$INSTDIR\Halo3ODST.exe" "--setup" "$INSTDIR\Halo3ODST.exe" 0
+  CreateShortcut "$SMPROGRAMS\${SHORTCUT_NAME}\Uninstall ${SHORTCUT_NAME}.lnk" "$INSTDIR\Uninstall.exe" "" "$INSTDIR\Uninstall.exe" 0
+  Goto done_sm_shortcuts
+
+  refresh_sm_shortcuts:
+  IfFileExists "$SMPROGRAMS\${SHORTCUT_NAME}\${SHORTCUT_NAME}.lnk" 0 +2
+    CreateShortcut "$SMPROGRAMS\${SHORTCUT_NAME}\${SHORTCUT_NAME}.lnk" "$INSTDIR\Halo3ODST.exe" "" "$INSTDIR\Halo3ODST.exe" 0
+  IfFileExists "$SMPROGRAMS\${SHORTCUT_NAME}\${SHORTCUT_NAME} Setup.lnk" 0 +2
+    CreateShortcut "$SMPROGRAMS\${SHORTCUT_NAME}\${SHORTCUT_NAME} Setup.lnk" "$INSTDIR\Halo3ODST.exe" "--setup" "$INSTDIR\Halo3ODST.exe" 0
+  IfFileExists "$SMPROGRAMS\${SHORTCUT_NAME}\Uninstall ${SHORTCUT_NAME}.lnk" 0 +2
+    CreateShortcut "$SMPROGRAMS\${SHORTCUT_NAME}\Uninstall ${SHORTCUT_NAME}.lnk" "$INSTDIR\Uninstall.exe" "" "$INSTDIR\Uninstall.exe" 0
+
+  done_sm_shortcuts:
+
+  ; Add / Remove Programs (per-user HKCU)
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  IntFmt $0 "0x%08X" $0
+  WriteRegStr   HKCU "${UNINST_KEY}" "DisplayName"     "${APP_FULL_NAME}"
+  WriteRegStr   HKCU "${UNINST_KEY}" "DisplayVersion"  "${APP_VERSION}"
+  WriteRegStr   HKCU "${UNINST_KEY}" "Publisher"       "${APP_PUBLISHER}"
+  WriteRegStr   HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr   HKCU "${UNINST_KEY}" "DisplayIcon"     "$INSTDIR\Halo3ODST.exe,0"
+  WriteRegStr   HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegStr   HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
+  WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify"        1
+  WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair"        1
+  WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize"   $0
+  WriteRegDWORD HKCU "${UNINST_KEY}" "ShortcutRevision" ${SHORTCUT_REV}
+SectionEnd
+
+Section "Desktop Shortcut" SecDesktop
+  SetShellVarContext current
+  CreateShortcut "$DESKTOP\${SHORTCUT_NAME}.lnk" "$INSTDIR\Halo3ODST.exe" "" "$INSTDIR\Halo3ODST.exe" 0
+SectionEnd
+
+Function .onInit
+  StrCpy $IsUpgrade 0
+  StrCpy $PrevShortcutRev 0
+
+  ReadRegStr $0 HKCU "${UNINST_KEY}" "InstallLocation"
+  StrCmp $0 "" check_existing_exe
+    StrCpy $IsUpgrade 1
+    Goto check_shortcut_rev
+  check_existing_exe:
+  IfFileExists "$INSTDIR\Halo3ODST.exe" 0 check_backup_exe
+    StrCpy $IsUpgrade 1
+    Goto check_shortcut_rev
+  check_backup_exe:
+  IfFileExists "$INSTDIR\Halo3ODST.exe.old" 0 check_shortcut_rev
+    StrCpy $IsUpgrade 1
+
+  check_shortcut_rev:
+  ClearErrors
+  ReadRegDWORD $PrevShortcutRev HKCU "${UNINST_KEY}" "ShortcutRevision"
+  IfErrors 0 +2
+    StrCpy $PrevShortcutRev 0
+
+  ; Existing installations already had revision 1 shortcuts created at initial install.
+  IntCmp $IsUpgrade 1 0 done_init done_init
+    IntCmp $PrevShortcutRev 0 0 +2 +2
+      StrCpy $PrevShortcutRev 1
+    ; Do not re-add the Desktop shortcut on updates if the user removed it.
+    SetShellVarContext current
+    IfFileExists "$DESKTOP\${SHORTCUT_NAME}.lnk" done_init 0
+      !insertmacro UnselectSection ${SecDesktop}
+  done_init:
+FunctionEnd
+
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "Installs ${APP_NAME}, the native setup launcher, ISO extractor, and Vulkan shader translator."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Places a ${APP_NAME} shortcut on your Desktop."
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+Section "Uninstall"
+  SetShellVarContext current
+
+  ; Remove shortcuts
+  Delete "$DESKTOP\${SHORTCUT_NAME}.lnk"
+  Delete "$SMPROGRAMS\${SHORTCUT_NAME}\${SHORTCUT_NAME}.lnk"
+  Delete "$SMPROGRAMS\${SHORTCUT_NAME}\${SHORTCUT_NAME} Setup.lnk"
+  Delete "$SMPROGRAMS\${SHORTCUT_NAME}\Uninstall ${SHORTCUT_NAME}.lnk"
+  RMDir  "$SMPROGRAMS\${SHORTCUT_NAME}"
+
+  ; Remove installed program binaries (user saves/data in %LOCALAPPDATA%\halo3-odst are preserved)
+  Delete "$INSTDIR\Halo3ODST.exe"
+  Delete "$INSTDIR\Halo3ODST.exe.old"
+  Delete "$INSTDIR\recomplauncher.json"
+  Delete "$INSTDIR\VERSION"
+  Delete "$INSTDIR\SHADER_ABI"
+  Delete "$INSTDIR\BUILD_MANIFEST.txt"
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir /r "$INSTDIR\bin"
+  RMDir "$INSTDIR"
+
+  DeleteRegKey HKCU "${UNINST_KEY}"
+SectionEnd

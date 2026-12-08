@@ -1,0 +1,333 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Halo 3: ODST PC Port",
+  "repo": "summers-aaron/halo-3-odst",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your retail Halo 3: ODST Xbox 360 Campaign Disc 1 (.iso) or its extracted folder with default.xex and maps.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        },
+        {
+          "type": "folder"
+        }
+      ],
+      "check": {
+        "ids": [
+          "4D530877"
+        ],
+        "xdvdfs": "default.xex",
+        "file": "maps/h100.map"
+      },
+      "dumps": [
+        {
+          "name": "Halo 3: ODST (USA) (Disc 1) (Campaign)",
+          "size": 7838695424,
+          "crc32": "d1078d83"
+        }
+      ],
+      "extract": "xdvdfs"
+    }
+  ],
+  "start": {
+    "program": [
+      "Halo3ODST-x86_64.AppImage",
+      "Halo3ODST.exe"
+    ],
+    "args": [
+      "--play",
+      "--disc",
+      "{input:game}",
+      "--config",
+      "{data}/halo3_odst.ini"
+    ]
+  },
+  "prepare": {
+    "program": [
+      "Halo3ODST-x86_64.AppImage",
+      "Halo3ODST.exe"
+    ],
+    "args": [
+      "--prepare",
+      "--disc",
+      "{input:game}"
+    ],
+    "label": "Preparing retail executable data and shaders",
+    "done": [
+      "{data}/setup.ready",
+      "{data}/default.pe"
+    ]
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        { "path": "{data}/halo3_odst.ini" }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "window_mode",
+      "label": "Window mode",
+      "group": "Display",
+      "help": "Choose how the game fits on your desktop.",
+      "choices": [
+        { "label": "Fullscreen", "set": { "display/window_mode": "fullscreen" } },
+        { "label": "Borderless", "set": { "display/window_mode": "borderless" } },
+        { "label": "Windowed", "set": { "display/window_mode": "windowed" } }
+      ],
+      "defaults": { "display/window_mode": "fullscreen" }
+    },
+    {
+      "id": "aspect_ratio",
+      "label": "Aspect ratio",
+      "group": "Display",
+      "help": "Match your display automatically or pick a fixed aspect ratio.",
+      "choices": [
+        { "label": "Automatic", "set": { "display/aspect_ratio": "auto" } },
+        { "label": "16:9", "set": { "display/aspect_ratio": "16:9" } },
+        { "label": "16:10", "set": { "display/aspect_ratio": "16:10" } },
+        { "label": "21:9 (Ultrawide)", "set": { "display/aspect_ratio": "21:9" } }
+      ],
+      "defaults": { "display/aspect_ratio": "auto" }
+    },
+    {
+      "id": "resolution",
+      "label": "Render resolution",
+      "group": "Display",
+      "help": "Set the resolution used to draw the game.",
+      "choices": [
+        { "label": "Original (1152 × 640)", "set": { "display/resolution": "native" } },
+        { "label": "1280 × 720", "set": { "display/resolution": "1280x720" } },
+        { "label": "1920 × 1080", "set": { "display/resolution": "1920x1080" } },
+        { "label": "2560 × 1080", "set": { "display/resolution": "2560x1080" } },
+        { "label": "2560 × 1440", "set": { "display/resolution": "2560x1440" } },
+        { "label": "3440 × 1440", "set": { "display/resolution": "3440x1440" } },
+        { "label": "3840 × 2160", "set": { "display/resolution": "3840x2160" } }
+      ],
+      "defaults": { "display/resolution": "native" }
+    },
+    {
+      "id": "fps_cap",
+      "label": "Frame rate",
+      "group": "Display",
+      "help": "30 FPS matches the console. Higher rates interpolate motion between simulation ticks.",
+      "choices": [
+        { "label": "30 FPS", "set": { "display/fps_cap": "30" } },
+        { "label": "60 FPS", "set": { "display/fps_cap": "60" } },
+        { "label": "120 FPS", "set": { "display/fps_cap": "120" } },
+        { "label": "144 FPS", "set": { "display/fps_cap": "144" } },
+        { "label": "240 FPS", "set": { "display/fps_cap": "240" } },
+        { "label": "Uncapped", "set": { "display/fps_cap": "0" } }
+      ],
+      "defaults": { "display/fps_cap": "60" }
+    },
+    {
+      "id": "vsync",
+      "label": "Vertical sync",
+      "group": "Display",
+      "help": "Automatic enables V-Sync at 30 FPS.",
+      "choices": [
+        { "label": "Automatic", "set": { "display/vsync": "auto" } },
+        { "label": "On", "set": { "display/vsync": "1" } },
+        { "label": "Off", "set": { "display/vsync": "0" } }
+      ],
+      "defaults": { "display/vsync": "auto" }
+    },
+    {
+      "id": "antialiasing",
+      "label": "Anti-aliasing",
+      "group": "Display",
+      "help": "Smooth jagged edges with post-process anti-aliasing.",
+      "choices": [
+        { "label": "Off", "set": { "display/antialiasing": "off" } },
+        { "label": "FXAA", "set": { "display/antialiasing": "fxaa" } },
+        { "label": "SMAA", "set": { "display/antialiasing": "smaa" } }
+      ],
+      "defaults": { "display/antialiasing": "off" }
+    },
+    {
+      "id": "hd_text",
+      "label": "HD Assets",
+      "group": "Display",
+      "help": "Use high-resolution fonts, menu logos, and keyboard/mouse prompts where available.",
+      "choices": [
+        { "label": "On", "set": { "display/hd_text": "1" } },
+        { "label": "Off", "set": { "display/hd_text": "0" } }
+      ],
+      "defaults": { "display/hd_text": "1" }
+    },
+    {
+      "id": "anisotropy",
+      "label": "Texture filtering",
+      "group": "Display",
+      "help": "Keep distant surfaces clearer when viewed at an angle.",
+      "choices": [
+        { "label": "Original", "set": { "display/anisotropy": "0" } },
+        { "label": "4×", "set": { "display/anisotropy": "4" } },
+        { "label": "8×", "set": { "display/anisotropy": "8" } },
+        { "label": "16×", "set": { "display/anisotropy": "16" } }
+      ],
+      "defaults": { "display/anisotropy": "16" }
+    },
+    {
+      "id": "draw_distance",
+      "label": "Draw distance",
+      "group": "Display",
+      "help": "Draw objects and scenery farther from the camera.",
+      "choices": [
+        { "label": "Original", "set": { "display/draw_distance": "1" } },
+        { "label": "High", "set": { "display/draw_distance": "2" } },
+        { "label": "Ultra", "set": { "display/draw_distance": "4" } }
+      ],
+      "defaults": { "display/draw_distance": "2" }
+    },
+    {
+      "id": "shadow_resolution",
+      "label": "Shadow resolution",
+      "group": "Display",
+      "help": "Increase shadow detail at the cost of GPU time.",
+      "choices": [
+        { "label": "Original (512)", "set": { "display/shadow_resolution": "512" } },
+        { "label": "High (1024)", "set": { "display/shadow_resolution": "1024" } },
+        { "label": "Ultra (2048)", "set": { "display/shadow_resolution": "2048" } }
+      ],
+      "defaults": { "display/shadow_resolution": "1024" }
+    },
+    {
+      "id": "splitscreen_quality",
+      "label": "Split-screen graphics",
+      "group": "Display",
+      "help": "Use the single-player graphics settings in split-screen.",
+      "choices": [
+        { "label": "Original", "set": { "display/splitscreen_quality": "0" } },
+        { "label": "Single-player quality", "set": { "display/splitscreen_quality": "1" } }
+      ],
+      "defaults": { "display/splitscreen_quality": "1" }
+    },
+    {
+      "id": "microphone",
+      "label": "Voice chat microphone",
+      "group": "Audio",
+      "help": "Choose whether voice chat can use the system microphone.",
+      "choices": [
+        { "label": "Off", "set": { "audio/microphone": "off" } },
+        { "label": "System default", "set": { "audio/microphone": "default" } }
+      ],
+      "defaults": { "audio/microphone": "off" }
+    },
+    {
+      "id": "mouse_sensitivity",
+      "label": "Mouse sensitivity",
+      "group": "Controls",
+      "slider": {
+        "key": "input/mouse_sensitivity",
+        "min": 0.1,
+        "max": 10,
+        "step": 0.05,
+        "format": "%.2f"
+      },
+      "defaults": { "input/mouse_sensitivity": "1.0" }
+    },
+    {
+      "id": "invert_mouse_y",
+      "label": "Invert mouse look",
+      "group": "Controls",
+      "help": "Look down when you move the mouse forward.",
+      "choices": [
+        { "label": "Off", "set": { "input/invert_mouse_y": "0" } },
+        { "label": "On", "set": { "input/invert_mouse_y": "1" } }
+      ],
+      "defaults": { "input/invert_mouse_y": "0" }
+    },
+    {
+      "id": "crouch_hold",
+      "label": "Crouch",
+      "group": "Controls",
+      "help": "Hold the crouch key or press it once to toggle.",
+      "choices": [
+        { "label": "Hold", "set": { "input/crouch_hold": "1" } },
+        { "label": "Toggle", "set": { "input/crouch_hold": "0" } }
+      ],
+      "defaults": { "input/crouch_hold": "1" }
+    },
+    {
+      "id": "controller_rumble",
+      "label": "Controller rumble",
+      "group": "Controls",
+      "help": "Enable gamepad vibration feedback.",
+      "choices": [
+        { "label": "On", "set": { "input/controller_rumble": "1" } },
+        { "label": "Off", "set": { "input/controller_rumble": "0" } }
+      ],
+      "defaults": { "input/controller_rumble": "1" }
+    },
+    {
+      "id": "lan",
+      "label": "System Link",
+      "group": "Multiplayer",
+      "help": "Discover and join games on your local network.",
+      "choices": [
+        { "label": "On", "set": { "network/lan": "1" } },
+        { "label": "Off", "set": { "network/lan": "0" } }
+      ],
+      "defaults": { "network/lan": "1" }
+    }
+  ],
+  "saves": [
+    "{data}/profiles",
+    "{data}/content",
+    "{data}/cache0/preferences.dat",
+    "{data}/cache1/savegame*.bin",
+    "{data}/cache1/autosave",
+    "{data}/halo3_odst.ini"
+  ],
+  "folders": {
+    "saves": [
+      { "path": "{data}/content" }
+    ],
+    "profiles": [
+      { "path": "{data}/profiles" }
+    ],
+    "logs": [
+      { "path": "{data}" }
+    ]
+  },
+  "actions": [
+    {
+      "id": "content",
+      "label": "Saved content",
+      "open": "saves"
+    },
+    {
+      "id": "profiles",
+      "label": "Player profiles",
+      "open": "profiles"
+    }
+  ],
+  "exit_codes": {
+    "78": "The prepared disc or shaders are missing or out of date. Run Easy Setup again."
+  },
+  "system": {
+    "linux": {
+      "glibc": "2.31",
+      "graphics": {
+        "vulkan": "1.3"
+      }
+    },
+    "windows": {
+      "graphics": {
+        "vulkan": "1.3"
+      }
+    }
+  }
+}

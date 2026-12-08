@@ -1,0 +1,30 @@
+# Proprietary toolchain, reference binaries, Wine prefix and all derived work
+/local
+# Separate engine checkout (its own repository)
+/byte-for-byte
+/byte-for-byte-python
+__pycache__/
+# judge and draft outputs next to sources and drafts (ltcg --diff, wdiff): generated, not source
+*.diff
+*.diff.our
+*.diff.ret
+*.ldiff
+# local agent configuration and per-session scratch folders at the root
+/.codex/
+/.claude/worktrees/
+/tmp/
+/work/
+/pkg/
+/--help/
+# Rust Cargo target directories and stray MSVC/compiler build outputs
+/tools/rust/*/target/
+*.obj
+*.cod
+*.asm
+*.i
+*.pdb
+*.ilk
+*.exp
+# tools/check full-image PASS stamps written next to the checked file (src/X.cpp=src/X.cpp cleanup runs)
+*.solved
+*.solved.sha256

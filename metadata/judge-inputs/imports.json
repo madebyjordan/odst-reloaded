@@ -1,0 +1,3542 @@
+{
+ "0x400": {
+  "name": "XGetLaunchDataSize",
+  "library": "xam.xex",
+  "ordinal": 423,
+  "kind": "variable"
+ },
+ "0x404": {
+  "name": "XamTaskShouldExit",
+  "library": "xam.xex",
+  "ordinal": 435,
+  "kind": "variable"
+ },
+ "0x408": {
+  "name": "XamTaskCloseHandle",
+  "library": "xam.xex",
+  "ordinal": 433,
+  "kind": "variable"
+ },
+ "0x40c": {
+  "name": "XamTaskSchedule",
+  "library": "xam.xex",
+  "ordinal": 431,
+  "kind": "variable"
+ },
+ "0x410": {
+  "name": "XamInputGetCapabilities",
+  "library": "xam.xex",
+  "ordinal": 400,
+  "kind": "variable"
+ },
+ "0x414": {
+  "name": "XamInputGetState",
+  "library": "xam.xex",
+  "ordinal": 401,
+  "kind": "variable"
+ },
+ "0x418": {
+  "name": "XamInputSetState",
+  "library": "xam.xex",
+  "ordinal": 402,
+  "kind": "variable"
+ },
+ "0x41c": {
+  "name": "XamShowMessageBoxUIEx",
+  "library": "xam.xex",
+  "ordinal": 732,
+  "kind": "variable"
+ },
+ "0x420": {
+  "name": "XGetLanguage",
+  "library": "xam.xex",
+  "ordinal": 973,
+  "kind": "variable"
+ },
+ "0x424": {
+  "name": "XGetAVPack",
+  "library": "xam.xex",
+  "ordinal": 971,
+  "kind": "variable"
+ },
+ "0x428": {
+  "name": "XamTerminateTitle",
+  "library": "xam.xex",
+  "ordinal": 425,
+  "kind": "variable"
+ },
+ "0x42c": {
+  "name": "XMsgStartIORequestEx",
+  "library": "xam.xex",
+  "ordinal": 508,
+  "kind": "variable"
+ },
+ "0x430": {
+  "name": "XamVoiceCreate",
+  "library": "xam.xex",
+  "ordinal": 780,
+  "kind": "variable"
+ },
+ "0x434": {
+  "name": "XamVoiceSubmitPacket",
+  "library": "xam.xex",
+  "ordinal": 782,
+  "kind": "variable"
+ },
+ "0x438": {
+  "name": "XMsgCancelIORequest",
+  "library": "xam.xex",
+  "ordinal": 504,
+  "kind": "variable"
+ },
+ "0x43c": {
+  "name": "XamVoiceClose",
+  "library": "xam.xex",
+  "ordinal": 783,
+  "kind": "variable"
+ },
+ "0x440": {
+  "name": "XamVoiceHeadsetPresent",
+  "library": "xam.xex",
+  "ordinal": 781,
+  "kind": "variable"
+ },
+ "0x444": {
+  "name": "XamUserWriteProfileSettings",
+  "library": "xam.xex",
+  "ordinal": 538,
+  "kind": "variable"
+ },
+ "0x448": {
+  "name": "XamUserReadProfileSettings",
+  "library": "xam.xex",
+  "ordinal": 537,
+  "kind": "variable"
+ },
+ "0x44c": {
+  "name": "XamCreateEnumeratorHandle",
+  "library": "xam.xex",
+  "ordinal": 590,
+  "kind": "variable"
+ },
+ "0x450": {
+  "name": "XamGetPrivateEnumStructureFromHandle",
+  "library": "xam.xex",
+  "ordinal": 591,
+  "kind": "variable"
+ },
+ "0x454": {
+  "name": "XamSessionCreateHandle",
+  "library": "xam.xex",
+  "ordinal": 790,
+  "kind": "variable"
+ },
+ "0x458": {
+  "name": "XamSessionRefObjByHandle",
+  "library": "xam.xex",
+  "ordinal": 791,
+  "kind": "variable"
+ },
+ "0x45c": {
+  "name": "XNetLogonGetTitleID",
+  "library": "xam.xex",
+  "ordinal": 310,
+  "kind": "variable"
+ },
+ "0x460": {
+  "name": "XNetLogonGetMachineID",
+  "library": "xam.xex",
+  "ordinal": 309,
+  "kind": "variable"
+ },
+ "0x464": {
+  "name": "XamAlloc",
+  "library": "xam.xex",
+  "ordinal": 490,
+  "kind": "variable"
+ },
+ "0x468": {
+  "name": "XamFree",
+  "library": "xam.xex",
+  "ordinal": 492,
+  "kind": "variable"
+ },
+ "0x46c": {
+  "name": "NetDll___WSAFDIsSet",
+  "library": "xam.xex",
+  "ordinal": 34,
+  "kind": "variable"
+ },
+ "0x470": {
+  "name": "NetDll_WSAGetLastError",
+  "library": "xam.xex",
+  "ordinal": 27,
+  "kind": "variable"
+ },
+ "0x474": {
+  "name": "NetDll_inet_addr",
+  "library": "xam.xex",
+  "ordinal": 26,
+  "kind": "variable"
+ },
+ "0x478": {
+  "name": "NetDll_sendto",
+  "library": "xam.xex",
+  "ordinal": 24,
+  "kind": "variable"
+ },
+ "0x47c": {
+  "name": "NetDll_send",
+  "library": "xam.xex",
+  "ordinal": 22,
+  "kind": "variable"
+ },
+ "0x480": {
+  "name": "NetDll_recvfrom",
+  "library": "xam.xex",
+  "ordinal": 20,
+  "kind": "variable"
+ },
+ "0x484": {
+  "name": "NetDll_recv",
+  "library": "xam.xex",
+  "ordinal": 18,
+  "kind": "variable"
+ },
+ "0x488": {
+  "name": "NetDll_select",
+  "library": "xam.xex",
+  "ordinal": 15,
+  "kind": "variable"
+ },
+ "0x48c": {
+  "name": "NetDll_accept",
+  "library": "xam.xex",
+  "ordinal": 14,
+  "kind": "variable"
+ },
+ "0x490": {
+  "name": "NetDll_listen",
+  "library": "xam.xex",
+  "ordinal": 13,
+  "kind": "variable"
+ },
+ "0x494": {
+  "name": "NetDll_connect",
+  "library": "xam.xex",
+  "ordinal": 12,
+  "kind": "variable"
+ },
+ "0x498": {
+  "name": "NetDll_bind",
+  "library": "xam.xex",
+  "ordinal": 11,
+  "kind": "variable"
+ },
+ "0x49c": {
+  "name": "NetDll_setsockopt",
+  "library": "xam.xex",
+  "ordinal": 7,
+  "kind": "variable"
+ },
+ "0x4a0": {
+  "name": "NetDll_ioctlsocket",
+  "library": "xam.xex",
+  "ordinal": 6,
+  "kind": "variable"
+ },
+ "0x4a4": {
+  "name": "NetDll_shutdown",
+  "library": "xam.xex",
+  "ordinal": 5,
+  "kind": "variable"
+ },
+ "0x4a8": {
+  "name": "NetDll_closesocket",
+  "library": "xam.xex",
+  "ordinal": 4,
+  "kind": "variable"
+ },
+ "0x4ac": {
+  "name": "NetDll_socket",
+  "library": "xam.xex",
+  "ordinal": 3,
+  "kind": "variable"
+ },
+ "0x4b0": {
+  "name": "NetDll_WSACleanup",
+  "library": "xam.xex",
+  "ordinal": 2,
+  "kind": "variable"
+ },
+ "0x4b4": {
+  "name": "NetDll_WSAStartup",
+  "library": "xam.xex",
+  "ordinal": 1,
+  "kind": "variable"
+ },
+ "0x4b8": {
+  "name": "NetDll_XNetQosGetListenStats",
+  "library": "xam.xex",
+  "ordinal": 77,
+  "kind": "variable"
+ },
+ "0x4bc": {
+  "name": "NetDll_XNetGetEthernetLinkStatus",
+  "library": "xam.xex",
+  "ordinal": 75,
+  "kind": "variable"
+ },
+ "0x4c0": {
+  "name": "NetDll_XNetGetTitleXnAddr",
+  "library": "xam.xex",
+  "ordinal": 73,
+  "kind": "variable"
+ },
+ "0x4c4": {
+  "name": "NetDll_XNetQosRelease",
+  "library": "xam.xex",
+  "ordinal": 72,
+  "kind": "variable"
+ },
+ "0x4c8": {
+  "name": "NetDll_XNetQosServiceLookup",
+  "library": "xam.xex",
+  "ordinal": 71,
+  "kind": "variable"
+ },
+ "0x4cc": {
+  "name": "NetDll_XNetQosLookup",
+  "library": "xam.xex",
+  "ordinal": 70,
+  "kind": "variable"
+ },
+ "0x4d0": {
+  "name": "NetDll_XNetQosListen",
+  "library": "xam.xex",
+  "ordinal": 69,
+  "kind": "variable"
+ },
+ "0x4d4": {
+  "name": "NetDll_XNetGetConnectStatus",
+  "library": "xam.xex",
+  "ordinal": 66,
+  "kind": "variable"
+ },
+ "0x4d8": {
+  "name": "NetDll_XNetConnect",
+  "library": "xam.xex",
+  "ordinal": 65,
+  "kind": "variable"
+ },
+ "0x4dc": {
+  "name": "NetDll_XNetXnAddrToMachineId",
+  "library": "xam.xex",
+  "ordinal": 64,
+  "kind": "variable"
+ },
+ "0x4e0": {
+  "name": "NetDll_XNetUnregisterInAddr",
+  "library": "xam.xex",
+  "ordinal": 63,
+  "kind": "variable"
+ },
+ "0x4e4": {
+  "name": "NetDll_XNetInAddrToXnAddr",
+  "library": "xam.xex",
+  "ordinal": 60,
+  "kind": "variable"
+ },
+ "0x4e8": {
+  "name": "NetDll_XNetServerToInAddr",
+  "library": "xam.xex",
+  "ordinal": 58,
+  "kind": "variable"
+ },
+ "0x4ec": {
+  "name": "NetDll_XNetXnAddrToInAddr",
+  "library": "xam.xex",
+  "ordinal": 57,
+  "kind": "variable"
+ },
+ "0x4f0": {
+  "name": "NetDll_XNetUnregisterKey",
+  "library": "xam.xex",
+  "ordinal": 56,
+  "kind": "variable"
+ },
+ "0x4f4": {
+  "name": "NetDll_XNetRegisterKey",
+  "library": "xam.xex",
+  "ordinal": 55,
+  "kind": "variable"
+ },
+ "0x4f8": {
+  "name": "NetDll_XNetCreateKey",
+  "library": "xam.xex",
+  "ordinal": 54,
+  "kind": "variable"
+ },
+ "0x4fc": {
+  "name": "NetDll_XNetRandom",
+  "library": "xam.xex",
+  "ordinal": 53,
+  "kind": "variable"
+ },
+ "0x500": {
+  "name": "NetDll_XNetCleanup",
+  "library": "xam.xex",
+  "ordinal": 52,
+  "kind": "variable"
+ },
+ "0x504": {
+  "name": "NetDll_XNetStartup",
+  "library": "xam.xex",
+  "ordinal": 51,
+  "kind": "variable"
+ },
+ "0x508": {
+  "name": "XamGetExecutionId",
+  "library": "xam.xex",
+  "ordinal": 640,
+  "kind": "variable"
+ },
+ "0x50c": {
+  "name": "XamNotifyCreateListener",
+  "library": "xam.xex",
+  "ordinal": 650,
+  "kind": "variable"
+ },
+ "0x510": {
+  "name": "XamLaunchNewImage",
+  "library": "xam.xex",
+  "ordinal": 420,
+  "kind": "variable"
+ },
+ "0x514": {
+  "name": "XamUserGetSigninInfo",
+  "library": "xam.xex",
+  "ordinal": 551,
+  "kind": "variable"
+ },
+ "0x518": {
+  "name": "XamUserGetXUID",
+  "library": "xam.xex",
+  "ordinal": 522,
+  "kind": "variable"
+ },
+ "0x51c": {
+  "name": "XamUserCreateAchievementEnumerator",
+  "library": "xam.xex",
+  "ordinal": 750,
+  "kind": "variable"
+ },
+ "0x520": {
+  "name": "XamGetSystemVersion",
+  "library": "xam.xex",
+  "ordinal": 642,
+  "kind": "variable"
+ },
+ "0x524": {
+  "name": "XamUserCheckPrivilege",
+  "library": "xam.xex",
+  "ordinal": 530,
+  "kind": "variable"
+ },
+ "0x528": {
+  "name": "XGetGameRegion",
+  "library": "xam.xex",
+  "ordinal": 972,
+  "kind": "variable"
+ },
+ "0x52c": {
+  "name": "XCustomGetCurrentGamercard",
+  "library": "xam.xex",
+  "ordinal": 479,
+  "kind": "variable"
+ },
+ "0x530": {
+  "name": "XCustomGetLastActionPressEx",
+  "library": "xam.xex",
+  "ordinal": 476,
+  "kind": "variable"
+ },
+ "0x534": {
+  "name": "XNotifyDelayUI",
+  "library": "xam.xex",
+  "ordinal": 653,
+  "kind": "variable"
+ },
+ "0x538": {
+  "name": "XNotifyPositionUI",
+  "library": "xam.xex",
+  "ordinal": 652,
+  "kind": "variable"
+ },
+ "0x53c": {
+  "name": "XCustomSetDynamicActions",
+  "library": "xam.xex",
+  "ordinal": 474,
+  "kind": "variable"
+ },
+ "0x540": {
+  "name": "XGetVideoMode",
+  "library": "xam.xex",
+  "ordinal": 977,
+  "kind": "variable"
+ },
+ "0x544": {
+  "name": "XCustomRegisterDynamicActions",
+  "library": "xam.xex",
+  "ordinal": 477,
+  "kind": "variable"
+ },
+ "0x548": {
+  "name": "XCustomUnregisterDynamicActions",
+  "library": "xam.xex",
+  "ordinal": 478,
+  "kind": "variable"
+ },
+ "0x54c": {
+  "name": "XNotifyGetNext",
+  "library": "xam.xex",
+  "ordinal": 651,
+  "kind": "variable"
+ },
+ "0x550": {
+  "name": "XamEnableInactivityProcessing",
+  "library": "xam.xex",
+  "ordinal": 416,
+  "kind": "variable"
+ },
+ "0x554": {
+  "name": "XamResetInactivity",
+  "library": "xam.xex",
+  "ordinal": 417,
+  "kind": "variable"
+ },
+ "0x558": {
+  "name": "XamContentCreateEx",
+  "library": "xam.xex",
+  "ordinal": 601,
+  "kind": "variable"
+ },
+ "0x55c": {
+  "name": "XamContentDelete",
+  "library": "xam.xex",
+  "ordinal": 603,
+  "kind": "variable"
+ },
+ "0x560": {
+  "name": "XamContentClose",
+  "library": "xam.xex",
+  "ordinal": 602,
+  "kind": "variable"
+ },
+ "0x564": {
+  "name": "XamContentFlush",
+  "library": "xam.xex",
+  "ordinal": 615,
+  "kind": "variable"
+ },
+ "0x568": {
+  "name": "XamContentCreateEnumerator",
+  "library": "xam.xex",
+  "ordinal": 604,
+  "kind": "variable"
+ },
+ "0x56c": {
+  "name": "XamContentGetDeviceData",
+  "library": "xam.xex",
+  "ordinal": 606,
+  "kind": "variable"
+ },
+ "0x570": {
+  "name": "XMsgStartIORequest",
+  "library": "xam.xex",
+  "ordinal": 503,
+  "kind": "variable"
+ },
+ "0x574": {
+  "name": "XamEnumerate",
+  "library": "xam.xex",
+  "ordinal": 592,
+  "kind": "variable"
+ },
+ "0x578": {
+  "name": "XMsgInProcessCall",
+  "library": "xam.xex",
+  "ordinal": 500,
+  "kind": "variable"
+ },
+ "0x57c": {
+  "name": "XamShowCustomMessageComposeUI",
+  "library": "xam.xex",
+  "ordinal": 741,
+  "kind": "variable"
+ },
+ "0x580": {
+  "name": "XamShowMarketplaceDownloadItemsUI",
+  "library": "xam.xex",
+  "ordinal": 743,
+  "kind": "variable"
+ },
+ "0x584": {
+  "name": "XamShowSigninUI",
+  "library": "xam.xex",
+  "ordinal": 700,
+  "kind": "variable"
+ },
+ "0x588": {
+  "name": "XamShowFriendsUI",
+  "library": "xam.xex",
+  "ordinal": 703,
+  "kind": "variable"
+ },
+ "0x58c": {
+  "name": "XamShowKeyboardUI",
+  "library": "xam.xex",
+  "ordinal": 705,
+  "kind": "variable"
+ },
+ "0x590": {
+  "name": "XamShowGamerCardUIForXUID",
+  "library": "xam.xex",
+  "ordinal": 725,
+  "kind": "variable"
+ },
+ "0x594": {
+  "name": "XamShowPlayerReviewUI",
+  "library": "xam.xex",
+  "ordinal": 710,
+  "kind": "variable"
+ },
+ "0x598": {
+  "name": "XamShowMarketplaceUI",
+  "library": "xam.xex",
+  "ordinal": 711,
+  "kind": "variable"
+ },
+ "0x59c": {
+  "name": "XamShowDeviceSelectorUI",
+  "library": "xam.xex",
+  "ordinal": 715,
+  "kind": "variable"
+ },
+ "0x5a0": {
+  "name": "XamShowMessageComposeUI",
+  "library": "xam.xex",
+  "ordinal": 716,
+  "kind": "variable"
+ },
+ "0x5a4": {
+  "name": "XamShowFriendRequestUI",
+  "library": "xam.xex",
+  "ordinal": 718,
+  "kind": "variable"
+ },
+ "0x5a8": {
+  "name": "XamShowDirtyDiscErrorUI",
+  "library": "xam.xex",
+  "ordinal": 729,
+  "kind": "variable"
+ },
+ "0x5ac": {
+  "name": "XamUserGetName",
+  "library": "xam.xex",
+  "ordinal": 526,
+  "kind": "variable"
+ },
+ "0x5b0": {
+  "name": "XamUserGetSigninState",
+  "library": "xam.xex",
+  "ordinal": 528,
+  "kind": "variable"
+ },
+ "0x5b4": {
+  "name": "XamUserAreUsersFriends",
+  "library": "xam.xex",
+  "ordinal": 531,
+  "kind": "variable"
+ },
+ "0x5bc": {
+  "name": "RtlRaiseException",
+  "library": "xboxkrnl.exe",
+  "ordinal": 310,
+  "kind": "variable"
+ },
+ "0x5c0": {
+  "name": "NtQueryVirtualMemory",
+  "library": "xboxkrnl.exe",
+  "ordinal": 238,
+  "kind": "variable"
+ },
+ "0x5c4": {
+  "name": "RtlCompareMemoryUlong",
+  "library": "xboxkrnl.exe",
+  "ordinal": 283,
+  "kind": "variable"
+ },
+ "0x5c8": {
+  "name": "KeGetCurrentProcessType",
+  "library": "xboxkrnl.exe",
+  "ordinal": 102,
+  "kind": "variable"
+ },
+ "0x5cc": {
+  "name": "KeBugCheckEx",
+  "library": "xboxkrnl.exe",
+  "ordinal": 83,
+  "kind": "variable"
+ },
+ "0x5d0": {
+  "name": "RtlFillMemoryUlong",
+  "library": "xboxkrnl.exe",
+  "ordinal": 294,
+  "kind": "variable"
+ },
+ "0x5d4": {
+  "name": "ExTerminateThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 25,
+  "kind": "variable"
+ },
+ "0x5d8": {
+  "name": "HalReturnToFirmware",
+  "library": "xboxkrnl.exe",
+  "ordinal": 40,
+  "kind": "variable"
+ },
+ "0x5dc": {
+  "name": "ExLoadedCommandLine",
+  "library": "xboxkrnl.exe",
+  "ordinal": 430,
+  "kind": "variable"
+ },
+ "0x5e0": {
+  "name": "KeDebugMonitorData",
+  "library": "xboxkrnl.exe",
+  "ordinal": 89,
+  "kind": "variable"
+ },
+ "0x5e4": {
+  "name": "XeCryptBnQw_SwapDwQwLeBe",
+  "library": "xboxkrnl.exe",
+  "ordinal": 368,
+  "kind": "variable"
+ },
+ "0x5e8": {
+  "name": "XeCryptBnQwNeRsaPubCrypt",
+  "library": "xboxkrnl.exe",
+  "ordinal": 365,
+  "kind": "variable"
+ },
+ "0x5ec": {
+  "name": "KeSetAffinityThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 151,
+  "kind": "variable"
+ },
+ "0x5f0": {
+  "name": "XeCryptRandom",
+  "library": "xboxkrnl.exe",
+  "ordinal": 394,
+  "kind": "variable"
+ },
+ "0x5f4": {
+  "name": "XeCryptAesKey",
+  "library": "xboxkrnl.exe",
+  "ordinal": 345,
+  "kind": "variable"
+ },
+ "0x5f8": {
+  "name": "XeCryptAesCbc",
+  "library": "xboxkrnl.exe",
+  "ordinal": 347,
+  "kind": "variable"
+ },
+ "0x5fc": {
+  "name": "XeCryptBnDwLePkcs1Format",
+  "library": "xboxkrnl.exe",
+  "ordinal": 354,
+  "kind": "variable"
+ },
+ "0x600": {
+  "name": "TlsGetValue",
+  "library": "xboxkrnl.exe",
+  "ordinal": 340,
+  "kind": "variable"
+ },
+ "0x604": {
+  "name": "RtlInitializeCriticalSectionAndSpinCount",
+  "library": "xboxkrnl.exe",
+  "ordinal": 303,
+  "kind": "variable"
+ },
+ "0x608": {
+  "name": "RtlTryEnterCriticalSection",
+  "library": "xboxkrnl.exe",
+  "ordinal": 321,
+  "kind": "variable"
+ },
+ "0x60c": {
+  "name": "XAudioGetSpeakerConfig",
+  "library": "xboxkrnl.exe",
+  "ordinal": 511,
+  "kind": "variable"
+ },
+ "0x610": {
+  "name": "InterlockedPopEntrySList",
+  "library": "xboxkrnl.exe",
+  "ordinal": 44,
+  "kind": "variable"
+ },
+ "0x614": {
+  "name": "InterlockedFlushSList",
+  "library": "xboxkrnl.exe",
+  "ordinal": 43,
+  "kind": "variable"
+ },
+ "0x618": {
+  "name": "TlsSetValue",
+  "library": "xboxkrnl.exe",
+  "ordinal": 341,
+  "kind": "variable"
+ },
+ "0x61c": {
+  "name": "RtlUnwind",
+  "library": "xboxkrnl.exe",
+  "ordinal": 327,
+  "kind": "variable"
+ },
+ "0x620": {
+  "name": "TlsAlloc",
+  "library": "xboxkrnl.exe",
+  "ordinal": 338,
+  "kind": "variable"
+ },
+ "0x624": {
+  "name": "TlsFree",
+  "library": "xboxkrnl.exe",
+  "ordinal": 339,
+  "kind": "variable"
+ },
+ "0x628": {
+  "name": "KeEnableFpuExceptions",
+  "library": "xboxkrnl.exe",
+  "ordinal": 93,
+  "kind": "variable"
+ },
+ "0x62c": {
+  "name": "RtlCaptureContext",
+  "library": "xboxkrnl.exe",
+  "ordinal": 281,
+  "kind": "variable"
+ },
+ "0x630": {
+  "name": "KeTimeStampBundle",
+  "library": "xboxkrnl.exe",
+  "ordinal": 173,
+  "kind": "variable"
+ },
+ "0x634": {
+  "name": "MmQueryStatistics",
+  "library": "xboxkrnl.exe",
+  "ordinal": 198,
+  "kind": "variable"
+ },
+ "0x638": {
+  "name": "NtYieldExecution",
+  "library": "xboxkrnl.exe",
+  "ordinal": 257,
+  "kind": "variable"
+ },
+ "0x63c": {
+  "name": "XexGetModuleHandle",
+  "library": "xboxkrnl.exe",
+  "ordinal": 405,
+  "kind": "variable"
+ },
+ "0x640": {
+  "name": "XexGetProcedureAddress",
+  "library": "xboxkrnl.exe",
+  "ordinal": 407,
+  "kind": "variable"
+ },
+ "0x644": {
+  "name": "XexLoadImage",
+  "library": "xboxkrnl.exe",
+  "ordinal": 409,
+  "kind": "variable"
+ },
+ "0x648": {
+  "name": "XexGetModuleSection",
+  "library": "xboxkrnl.exe",
+  "ordinal": 406,
+  "kind": "variable"
+ },
+ "0x64c": {
+  "name": "XeCryptShaInit",
+  "library": "xboxkrnl.exe",
+  "ordinal": 399,
+  "kind": "variable"
+ },
+ "0x650": {
+  "name": "XeCryptShaUpdate",
+  "library": "xboxkrnl.exe",
+  "ordinal": 400,
+  "kind": "variable"
+ },
+ "0x654": {
+  "name": "XeCryptShaFinal",
+  "library": "xboxkrnl.exe",
+  "ordinal": 401,
+  "kind": "variable"
+ },
+ "0x658": {
+  "name": "NtQueryFullAttributesFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 231,
+  "kind": "variable"
+ },
+ "0x65c": {
+  "name": "KeQueryPerformanceFrequency",
+  "library": "xboxkrnl.exe",
+  "ordinal": 131,
+  "kind": "variable"
+ },
+ "0x660": {
+  "name": "NtCreateMutant",
+  "library": "xboxkrnl.exe",
+  "ordinal": 212,
+  "kind": "variable"
+ },
+ "0x664": {
+  "name": "NtCreateSemaphore",
+  "library": "xboxkrnl.exe",
+  "ordinal": 213,
+  "kind": "variable"
+ },
+ "0x668": {
+  "name": "NtReleaseSemaphore",
+  "library": "xboxkrnl.exe",
+  "ordinal": 243,
+  "kind": "variable"
+ },
+ "0x66c": {
+  "name": "NtWaitForMultipleObjectsEx",
+  "library": "xboxkrnl.exe",
+  "ordinal": 254,
+  "kind": "variable"
+ },
+ "0x670": {
+  "name": "NtReleaseMutant",
+  "library": "xboxkrnl.exe",
+  "ordinal": 242,
+  "kind": "variable"
+ },
+ "0x674": {
+  "name": "NtSetEvent",
+  "library": "xboxkrnl.exe",
+  "ordinal": 246,
+  "kind": "variable"
+ },
+ "0x678": {
+  "name": "NtClearEvent",
+  "library": "xboxkrnl.exe",
+  "ordinal": 206,
+  "kind": "variable"
+ },
+ "0x67c": {
+  "name": "NtCreateIoCompletion",
+  "library": "xboxkrnl.exe",
+  "ordinal": 211,
+  "kind": "variable"
+ },
+ "0x680": {
+  "name": "NtRemoveIoCompletion",
+  "library": "xboxkrnl.exe",
+  "ordinal": 244,
+  "kind": "variable"
+ },
+ "0x684": {
+  "name": "NtResumeThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 245,
+  "kind": "variable"
+ },
+ "0x688": {
+  "name": "MmCreateKernelStack",
+  "library": "xboxkrnl.exe",
+  "ordinal": 187,
+  "kind": "variable"
+ },
+ "0x68c": {
+  "name": "MmDeleteKernelStack",
+  "library": "xboxkrnl.exe",
+  "ordinal": 188,
+  "kind": "variable"
+ },
+ "0x690": {
+  "name": "RtlVsnprintf",
+  "library": "xboxkrnl.exe",
+  "ordinal": 333,
+  "kind": "variable"
+ },
+ "0x694": {
+  "name": "RtlFreeAnsiString",
+  "library": "xboxkrnl.exe",
+  "ordinal": 295,
+  "kind": "variable"
+ },
+ "0x698": {
+  "name": "RtlUnicodeStringToAnsiString",
+  "library": "xboxkrnl.exe",
+  "ordinal": 322,
+  "kind": "variable"
+ },
+ "0x69c": {
+  "name": "RtlInitUnicodeString",
+  "library": "xboxkrnl.exe",
+  "ordinal": 301,
+  "kind": "variable"
+ },
+ "0x6a0": {
+  "name": "RtlUnicodeToMultiByteN",
+  "library": "xboxkrnl.exe",
+  "ordinal": 323,
+  "kind": "variable"
+ },
+ "0x6a4": {
+  "name": "RtlMultiByteToUnicodeN",
+  "library": "xboxkrnl.exe",
+  "ordinal": 307,
+  "kind": "variable"
+ },
+ "0x6a8": {
+  "name": "KeDelayExecutionThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 90,
+  "kind": "variable"
+ },
+ "0x6ac": {
+  "name": "KeSetCurrentStackPointers",
+  "library": "xboxkrnl.exe",
+  "ordinal": 155,
+  "kind": "variable"
+ },
+ "0x6b0": {
+  "name": "KeReleaseSpinLockFromRaisedIrql",
+  "library": "xboxkrnl.exe",
+  "ordinal": 137,
+  "kind": "variable"
+ },
+ "0x6b4": {
+  "name": "KeAcquireSpinLockAtRaisedIrql",
+  "library": "xboxkrnl.exe",
+  "ordinal": 77,
+  "kind": "variable"
+ },
+ "0x6b8": {
+  "name": "VdGlobalDevice",
+  "library": "xboxkrnl.exe",
+  "ordinal": 446,
+  "kind": "variable"
+ },
+ "0x6bc": {
+  "name": "VdVerifyMEInitCommand",
+  "library": "xboxkrnl.exe",
+  "ordinal": 479,
+  "kind": "variable"
+ },
+ "0x6c0": {
+  "name": "VdEnableRingBufferRPtrWriteBack",
+  "library": "xboxkrnl.exe",
+  "ordinal": 438,
+  "kind": "variable"
+ },
+ "0x6c4": {
+  "name": "VdInitializeRingBuffer",
+  "library": "xboxkrnl.exe",
+  "ordinal": 451,
+  "kind": "variable"
+ },
+ "0x6c8": {
+  "name": "MmGetPhysicalAddress",
+  "library": "xboxkrnl.exe",
+  "ordinal": 190,
+  "kind": "variable"
+ },
+ "0x6cc": {
+  "name": "VdSetSystemCommandBufferGpuIdentifierAddress",
+  "library": "xboxkrnl.exe",
+  "ordinal": 473,
+  "kind": "variable"
+ },
+ "0x6d0": {
+  "name": "KeCertMonitorData",
+  "library": "xboxkrnl.exe",
+  "ordinal": 614,
+  "kind": "variable"
+ },
+ "0x6d4": {
+  "name": "VdEnableDisableClockGating",
+  "library": "xboxkrnl.exe",
+  "ordinal": 436,
+  "kind": "variable"
+ },
+ "0x6d8": {
+  "name": "VdPersistDisplay",
+  "library": "xboxkrnl.exe",
+  "ordinal": 455,
+  "kind": "variable"
+ },
+ "0x6dc": {
+  "name": "VdSwap",
+  "library": "xboxkrnl.exe",
+  "ordinal": 603,
+  "kind": "variable"
+ },
+ "0x6e0": {
+  "name": "VdGetSystemCommandBuffer",
+  "library": "xboxkrnl.exe",
+  "ordinal": 445,
+  "kind": "variable"
+ },
+ "0x6e4": {
+  "name": "RtlSprintf",
+  "library": "xboxkrnl.exe",
+  "ordinal": 315,
+  "kind": "variable"
+ },
+ "0x6e8": {
+  "name": "VdGetCurrentDisplayGamma",
+  "library": "xboxkrnl.exe",
+  "ordinal": 441,
+  "kind": "variable"
+ },
+ "0x6ec": {
+  "name": "VdShutdownEngines",
+  "library": "xboxkrnl.exe",
+  "ordinal": 476,
+  "kind": "variable"
+ },
+ "0x6f0": {
+  "name": "VdQueryVideoMode",
+  "library": "xboxkrnl.exe",
+  "ordinal": 458,
+  "kind": "variable"
+ },
+ "0x6f4": {
+  "name": "VdGetCurrentDisplayInformation",
+  "library": "xboxkrnl.exe",
+  "ordinal": 442,
+  "kind": "variable"
+ },
+ "0x6f8": {
+  "name": "VdSetDisplayMode",
+  "library": "xboxkrnl.exe",
+  "ordinal": 467,
+  "kind": "variable"
+ },
+ "0x6fc": {
+  "name": "VdSetGraphicsInterruptCallback",
+  "library": "xboxkrnl.exe",
+  "ordinal": 469,
+  "kind": "variable"
+ },
+ "0x700": {
+  "name": "VdInitializeEngines",
+  "library": "xboxkrnl.exe",
+  "ordinal": 450,
+  "kind": "variable"
+ },
+ "0x704": {
+  "name": "VdIsHSIOTrainingSucceeded",
+  "library": "xboxkrnl.exe",
+  "ordinal": 454,
+  "kind": "variable"
+ },
+ "0x708": {
+  "name": "KeLockL2",
+  "library": "xboxkrnl.exe",
+  "ordinal": 107,
+  "kind": "variable"
+ },
+ "0x70c": {
+  "name": "KeUnlockL2",
+  "library": "xboxkrnl.exe",
+  "ordinal": 108,
+  "kind": "variable"
+ },
+ "0x710": {
+  "name": "VdQueryVideoFlags",
+  "library": "xboxkrnl.exe",
+  "ordinal": 457,
+  "kind": "variable"
+ },
+ "0x714": {
+  "name": "VdCallGraphicsNotificationRoutines",
+  "library": "xboxkrnl.exe",
+  "ordinal": 433,
+  "kind": "variable"
+ },
+ "0x718": {
+  "name": "VdGpuClockInMHz",
+  "library": "xboxkrnl.exe",
+  "ordinal": 448,
+  "kind": "variable"
+ },
+ "0x71c": {
+  "name": "VdInitializeScalerCommandBuffer",
+  "library": "xboxkrnl.exe",
+  "ordinal": 453,
+  "kind": "variable"
+ },
+ "0x720": {
+  "name": "VdRetrainEDRAM",
+  "library": "xboxkrnl.exe",
+  "ordinal": 617,
+  "kind": "variable"
+ },
+ "0x724": {
+  "name": "VdRetrainEDRAMWorker",
+  "library": "xboxkrnl.exe",
+  "ordinal": 618,
+  "kind": "variable"
+ },
+ "0x728": {
+  "name": "VdHSIOCalibrationLock",
+  "library": "xboxkrnl.exe",
+  "ordinal": 449,
+  "kind": "variable"
+ },
+ "0x72c": {
+  "name": "NtSuspendThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 252,
+  "kind": "variable"
+ },
+ "0x730": {
+  "name": "ExThreadObjectType",
+  "library": "xboxkrnl.exe",
+  "ordinal": 27,
+  "kind": "variable"
+ },
+ "0x734": {
+  "name": "ObReferenceObjectByHandle",
+  "library": "xboxkrnl.exe",
+  "ordinal": 272,
+  "kind": "variable"
+ },
+ "0x738": {
+  "name": "ObOpenObjectByPointer",
+  "library": "xboxkrnl.exe",
+  "ordinal": 270,
+  "kind": "variable"
+ },
+ "0x73c": {
+  "name": "MmFreePhysicalMemory",
+  "library": "xboxkrnl.exe",
+  "ordinal": 189,
+  "kind": "variable"
+ },
+ "0x740": {
+  "name": "MmSetAddressProtect",
+  "library": "xboxkrnl.exe",
+  "ordinal": 199,
+  "kind": "variable"
+ },
+ "0x744": {
+  "name": "MmQueryAllocationSize",
+  "library": "xboxkrnl.exe",
+  "ordinal": 197,
+  "kind": "variable"
+ },
+ "0x748": {
+  "name": "MmAllocatePhysicalMemoryEx",
+  "library": "xboxkrnl.exe",
+  "ordinal": 186,
+  "kind": "variable"
+ },
+ "0x74c": {
+  "name": "ExAllocatePool",
+  "library": "xboxkrnl.exe",
+  "ordinal": 9,
+  "kind": "variable"
+ },
+ "0x750": {
+  "name": "NtDuplicateObject",
+  "library": "xboxkrnl.exe",
+  "ordinal": 218,
+  "kind": "variable"
+ },
+ "0x754": {
+  "name": "NtReadFileScatter",
+  "library": "xboxkrnl.exe",
+  "ordinal": 241,
+  "kind": "variable"
+ },
+ "0x758": {
+  "name": "NtQueryDirectoryFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 228,
+  "kind": "variable"
+ },
+ "0x75c": {
+  "name": "IoRemoveShareAccess",
+  "library": "xboxkrnl.exe",
+  "ordinal": 69,
+  "kind": "variable"
+ },
+ "0x760": {
+  "name": "IoSetShareAccess",
+  "library": "xboxkrnl.exe",
+  "ordinal": 71,
+  "kind": "variable"
+ },
+ "0x764": {
+  "name": "IoCheckShareAccess",
+  "library": "xboxkrnl.exe",
+  "ordinal": 52,
+  "kind": "variable"
+ },
+ "0x768": {
+  "name": "ObIsTitleObject",
+  "library": "xboxkrnl.exe",
+  "ordinal": 265,
+  "kind": "variable"
+ },
+ "0x76c": {
+  "name": "RtlUpcaseUnicodeChar",
+  "library": "xboxkrnl.exe",
+  "ordinal": 329,
+  "kind": "variable"
+ },
+ "0x770": {
+  "name": "KeBugCheck",
+  "library": "xboxkrnl.exe",
+  "ordinal": 82,
+  "kind": "variable"
+ },
+ "0x774": {
+  "name": "KeSetBasePriorityThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 153,
+  "kind": "variable"
+ },
+ "0x778": {
+  "name": "KfAcquireSpinLock",
+  "library": "xboxkrnl.exe",
+  "ordinal": 177,
+  "kind": "variable"
+ },
+ "0x77c": {
+  "name": "KfReleaseSpinLock",
+  "library": "xboxkrnl.exe",
+  "ordinal": 180,
+  "kind": "variable"
+ },
+ "0x780": {
+  "name": "IoCompleteRequest",
+  "library": "xboxkrnl.exe",
+  "ordinal": 53,
+  "kind": "variable"
+ },
+ "0x784": {
+  "name": "RtlTimeToTimeFields",
+  "library": "xboxkrnl.exe",
+  "ordinal": 320,
+  "kind": "variable"
+ },
+ "0x788": {
+  "name": "RtlTimeFieldsToTime",
+  "library": "xboxkrnl.exe",
+  "ordinal": 319,
+  "kind": "variable"
+ },
+ "0x78c": {
+  "name": "MmQueryAddressProtect",
+  "library": "xboxkrnl.exe",
+  "ordinal": 196,
+  "kind": "variable"
+ },
+ "0x790": {
+  "name": "RtlCompareStringN",
+  "library": "xboxkrnl.exe",
+  "ordinal": 285,
+  "kind": "variable"
+ },
+ "0x794": {
+  "name": "ExFreePool",
+  "library": "xboxkrnl.exe",
+  "ordinal": 15,
+  "kind": "variable"
+ },
+ "0x798": {
+  "name": "ExAllocatePoolTypeWithTag",
+  "library": "xboxkrnl.exe",
+  "ordinal": 11,
+  "kind": "variable"
+ },
+ "0x79c": {
+  "name": "IoDeleteDevice",
+  "library": "xboxkrnl.exe",
+  "ordinal": 57,
+  "kind": "variable"
+ },
+ "0x7a0": {
+  "name": "NtQueryInformationFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 232,
+  "kind": "variable"
+ },
+ "0x7a4": {
+  "name": "IoCreateDevice",
+  "library": "xboxkrnl.exe",
+  "ordinal": 55,
+  "kind": "variable"
+ },
+ "0x7a8": {
+  "name": "RtlInitializeCriticalSection",
+  "library": "xboxkrnl.exe",
+  "ordinal": 302,
+  "kind": "variable"
+ },
+ "0x7ac": {
+  "name": "ObReferenceObject",
+  "library": "xboxkrnl.exe",
+  "ordinal": 271,
+  "kind": "variable"
+ },
+ "0x7b0": {
+  "name": "IoInvalidDeviceRequest",
+  "library": "xboxkrnl.exe",
+  "ordinal": 65,
+  "kind": "variable"
+ },
+ "0x7b4": {
+  "name": "KeQuerySystemTime",
+  "library": "xboxkrnl.exe",
+  "ordinal": 132,
+  "kind": "variable"
+ },
+ "0x7b8": {
+  "name": "IoDismountVolumeByFileHandle",
+  "library": "xboxkrnl.exe",
+  "ordinal": 60,
+  "kind": "variable"
+ },
+ "0x7bc": {
+  "name": "NtDeviceIoControlFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 217,
+  "kind": "variable"
+ },
+ "0x7c0": {
+  "name": "NtWaitForSingleObjectEx",
+  "library": "xboxkrnl.exe",
+  "ordinal": 253,
+  "kind": "variable"
+ },
+ "0x7c4": {
+  "name": "ExCreateThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 13,
+  "kind": "variable"
+ },
+ "0x7c8": {
+  "name": "DbgPrint",
+  "library": "xboxkrnl.exe",
+  "ordinal": 3,
+  "kind": "variable"
+ },
+ "0x7cc": {
+  "name": "ExGetXConfigSetting",
+  "library": "xboxkrnl.exe",
+  "ordinal": 16,
+  "kind": "variable"
+ },
+ "0x7d0": {
+  "name": "NtCreateEvent",
+  "library": "xboxkrnl.exe",
+  "ordinal": 209,
+  "kind": "variable"
+ },
+ "0x7d4": {
+  "name": "XboxKrnlVersion",
+  "library": "xboxkrnl.exe",
+  "ordinal": 344,
+  "kind": "variable"
+ },
+ "0x7d8": {
+  "name": "FscSetCacheElementCount",
+  "library": "xboxkrnl.exe",
+  "ordinal": 33,
+  "kind": "variable"
+ },
+ "0x7dc": {
+  "name": "NtSetInformationFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 247,
+  "kind": "variable"
+ },
+ "0x7e0": {
+  "name": "ObDereferenceObject",
+  "library": "xboxkrnl.exe",
+  "ordinal": 261,
+  "kind": "variable"
+ },
+ "0x7e4": {
+  "name": "ExRegisterTitleTerminateNotification",
+  "library": "xboxkrnl.exe",
+  "ordinal": 21,
+  "kind": "variable"
+ },
+ "0x7e8": {
+  "name": "XexCheckExecutablePrivilege",
+  "library": "xboxkrnl.exe",
+  "ordinal": 404,
+  "kind": "variable"
+ },
+ "0x7ec": {
+  "name": "KeEnterCriticalRegion",
+  "library": "xboxkrnl.exe",
+  "ordinal": 95,
+  "kind": "variable"
+ },
+ "0x7f0": {
+  "name": "RtlEnterCriticalSection",
+  "library": "xboxkrnl.exe",
+  "ordinal": 293,
+  "kind": "variable"
+ },
+ "0x7f4": {
+  "name": "KeSetEvent",
+  "library": "xboxkrnl.exe",
+  "ordinal": 157,
+  "kind": "variable"
+ },
+ "0x7f8": {
+  "name": "KeWaitForSingleObject",
+  "library": "xboxkrnl.exe",
+  "ordinal": 176,
+  "kind": "variable"
+ },
+ "0x7fc": {
+  "name": "KeResetEvent",
+  "library": "xboxkrnl.exe",
+  "ordinal": 143,
+  "kind": "variable"
+ },
+ "0x800": {
+  "name": "RtlLeaveCriticalSection",
+  "library": "xboxkrnl.exe",
+  "ordinal": 304,
+  "kind": "variable"
+ },
+ "0x804": {
+  "name": "KeLeaveCriticalRegion",
+  "library": "xboxkrnl.exe",
+  "ordinal": 125,
+  "kind": "variable"
+ },
+ "0x808": {
+  "name": "ObDeleteSymbolicLink",
+  "library": "xboxkrnl.exe",
+  "ordinal": 260,
+  "kind": "variable"
+ },
+ "0x80c": {
+  "name": "ObCreateSymbolicLink",
+  "library": "xboxkrnl.exe",
+  "ordinal": 259,
+  "kind": "variable"
+ },
+ "0x810": {
+  "name": "RtlNtStatusToDosError",
+  "library": "xboxkrnl.exe",
+  "ordinal": 309,
+  "kind": "variable"
+ },
+ "0x814": {
+  "name": "IoDismountVolume",
+  "library": "xboxkrnl.exe",
+  "ordinal": 59,
+  "kind": "variable"
+ },
+ "0x818": {
+  "name": "NtFreeVirtualMemory",
+  "library": "xboxkrnl.exe",
+  "ordinal": 220,
+  "kind": "variable"
+ },
+ "0x81c": {
+  "name": "NtFlushBuffersFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 219,
+  "kind": "variable"
+ },
+ "0x820": {
+  "name": "NtAllocateVirtualMemory",
+  "library": "xboxkrnl.exe",
+  "ordinal": 204,
+  "kind": "variable"
+ },
+ "0x824": {
+  "name": "NtCreateFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 210,
+  "kind": "variable"
+ },
+ "0x828": {
+  "name": "XeKeysConsolePrivateKeySign",
+  "library": "xboxkrnl.exe",
+  "ordinal": 598,
+  "kind": "variable"
+ },
+ "0x82c": {
+  "name": "NtReadFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 240,
+  "kind": "variable"
+ },
+ "0x830": {
+  "name": "NtWriteFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 255,
+  "kind": "variable"
+ },
+ "0x834": {
+  "name": "XeCryptSha",
+  "library": "xboxkrnl.exe",
+  "ordinal": 402,
+  "kind": "variable"
+ },
+ "0x838": {
+  "name": "XeKeysConsoleSignatureVerification",
+  "library": "xboxkrnl.exe",
+  "ordinal": 599,
+  "kind": "variable"
+ },
+ "0x83c": {
+  "name": "XexExecutableModuleHandle",
+  "library": "xboxkrnl.exe",
+  "ordinal": 403,
+  "kind": "variable"
+ },
+ "0x840": {
+  "name": "RtlImageXexHeaderField",
+  "library": "xboxkrnl.exe",
+  "ordinal": 299,
+  "kind": "variable"
+ },
+ "0x844": {
+  "name": "__C_specific_handler",
+  "library": "xboxkrnl.exe",
+  "ordinal": 421,
+  "kind": "variable"
+ },
+ "0x848": {
+  "name": "RtlInitAnsiString",
+  "library": "xboxkrnl.exe",
+  "ordinal": 300,
+  "kind": "variable"
+ },
+ "0x84c": {
+  "name": "NtOpenFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 223,
+  "kind": "variable"
+ },
+ "0x850": {
+  "name": "NtClose",
+  "library": "xboxkrnl.exe",
+  "ordinal": 207,
+  "kind": "variable"
+ },
+ "0x854": {
+  "name": "NtQueryVolumeInformationFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 239,
+  "kind": "variable"
+ },
+ "0x858": {
+  "name": "StfsCreateDevice",
+  "library": "xboxkrnl.exe",
+  "ordinal": 601,
+  "kind": "variable"
+ },
+ "0x85c": {
+  "name": "StfsControlDevice",
+  "library": "xboxkrnl.exe",
+  "ordinal": 602,
+  "kind": "variable"
+ },
+ "0x860": {
+  "name": "XeCryptBnDwLePkcs1Verify",
+  "library": "xboxkrnl.exe",
+  "ordinal": 355,
+  "kind": "variable"
+ },
+ "0x864": {
+  "name": "KeRaiseIrqlToDpcLevel",
+  "library": "xboxkrnl.exe",
+  "ordinal": 133,
+  "kind": "variable"
+ },
+ "0x868": {
+  "name": "KfLowerIrql",
+  "library": "xboxkrnl.exe",
+  "ordinal": 179,
+  "kind": "variable"
+ },
+ "0x86c": {
+  "name": "KeTryToAcquireSpinLockAtRaisedIrql",
+  "library": "xboxkrnl.exe",
+  "ordinal": 174,
+  "kind": "variable"
+ },
+ "0x870": {
+  "name": "XAudioRegisterRenderDriverClient",
+  "library": "xboxkrnl.exe",
+  "ordinal": 499,
+  "kind": "variable"
+ },
+ "0x874": {
+  "name": "XAudioUnregisterRenderDriverClient",
+  "library": "xboxkrnl.exe",
+  "ordinal": 500,
+  "kind": "variable"
+ },
+ "0x878": {
+  "name": "XAudioSubmitRenderDriverFrame",
+  "library": "xboxkrnl.exe",
+  "ordinal": 501,
+  "kind": "variable"
+ },
+ "0x87c": {
+  "name": "KeReleaseSemaphore",
+  "library": "xboxkrnl.exe",
+  "ordinal": 136,
+  "kind": "variable"
+ },
+ "0x880": {
+  "name": "XAudioGetVoiceCategoryVolume",
+  "library": "xboxkrnl.exe",
+  "ordinal": 504,
+  "kind": "variable"
+ },
+ "0x884": {
+  "name": "XAudioGetVoiceCategoryVolumeChangeMask",
+  "library": "xboxkrnl.exe",
+  "ordinal": 503,
+  "kind": "variable"
+ },
+ "0x888": {
+  "name": "KeWaitForMultipleObjects",
+  "library": "xboxkrnl.exe",
+  "ordinal": 175,
+  "kind": "variable"
+ },
+ "0x88c": {
+  "name": "KeResumeThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 146,
+  "kind": "variable"
+ },
+ "0x890": {
+  "name": "KeInitializeSemaphore",
+  "library": "xboxkrnl.exe",
+  "ordinal": 116,
+  "kind": "variable"
+ },
+ "0x894": {
+  "name": "XMAReleaseContext",
+  "library": "xboxkrnl.exe",
+  "ordinal": 550,
+  "kind": "variable"
+ },
+ "0x898": {
+  "name": "XMACreateContext",
+  "library": "xboxkrnl.exe",
+  "ordinal": 548,
+  "kind": "variable"
+ },
+ "0x89c": {
+  "name": "ObLookupAnyThreadByThreadId",
+  "library": "xboxkrnl.exe",
+  "ordinal": 266,
+  "kind": "variable"
+ },
+ "0x8a0": {
+  "name": "RtlImageNtHeader",
+  "library": "xboxkrnl.exe",
+  "ordinal": 425,
+  "kind": "variable"
+ },
+ "0x8a4": {
+  "name": "MmIsAddressValid",
+  "library": "xboxkrnl.exe",
+  "ordinal": 191,
+  "kind": "variable"
+ },
+ "0x8a8": {
+  "name": "NtCancelTimer",
+  "library": "xboxkrnl.exe",
+  "ordinal": 205,
+  "kind": "variable"
+ },
+ "0x8ac": {
+  "name": "NtSetTimerEx",
+  "library": "xboxkrnl.exe",
+  "ordinal": 250,
+  "kind": "variable"
+ },
+ "0x8b0": {
+  "name": "NtCreateTimer",
+  "library": "xboxkrnl.exe",
+  "ordinal": 215,
+  "kind": "variable"
+ },
+ "0x70d334": {
+  "name": "InterlockedFlushSList",
+  "library": "xboxkrnl.exe",
+  "ordinal": 43,
+  "kind": "stub"
+ },
+ "0x70d344": {
+  "name": "XNotifyGetNext",
+  "library": "xam.xex",
+  "ordinal": 651,
+  "kind": "stub"
+ },
+ "0x70d354": {
+  "name": "XamInputGetState",
+  "library": "xam.xex",
+  "ordinal": 401,
+  "kind": "stub"
+ },
+ "0x70d364": {
+  "name": "XamInputSetState",
+  "library": "xam.xex",
+  "ordinal": 402,
+  "kind": "stub"
+ },
+ "0x70d374": {
+  "name": "NtWaitForSingleObjectEx",
+  "library": "xboxkrnl.exe",
+  "ordinal": 253,
+  "kind": "stub"
+ },
+ "0x70d384": {
+  "name": "NtReleaseMutant",
+  "library": "xboxkrnl.exe",
+  "ordinal": 242,
+  "kind": "stub"
+ },
+ "0x70d394": {
+  "name": "RtlEnterCriticalSection",
+  "library": "xboxkrnl.exe",
+  "ordinal": 293,
+  "kind": "stub"
+ },
+ "0x70d3a4": {
+  "name": "RtlLeaveCriticalSection",
+  "library": "xboxkrnl.exe",
+  "ordinal": 304,
+  "kind": "stub"
+ },
+ "0x70d3b4": {
+  "name": "NtRemoveIoCompletion",
+  "library": "xboxkrnl.exe",
+  "ordinal": 244,
+  "kind": "stub"
+ },
+ "0x70d3c4": {
+  "name": "InterlockedPopEntrySList",
+  "library": "xboxkrnl.exe",
+  "ordinal": 44,
+  "kind": "stub"
+ },
+ "0x70d3d4": {
+  "name": "NtReleaseSemaphore",
+  "library": "xboxkrnl.exe",
+  "ordinal": 243,
+  "kind": "stub"
+ },
+ "0x70d3e4": {
+  "name": "XamGetSystemVersion",
+  "library": "xam.xex",
+  "ordinal": 642,
+  "kind": "stub"
+ },
+ "0x70d3f4": {
+  "name": "XamUserCheckPrivilege",
+  "library": "xam.xex",
+  "ordinal": 530,
+  "kind": "stub"
+ },
+ "0x70d404": {
+  "name": "XamUserGetSigninState",
+  "library": "xam.xex",
+  "ordinal": 528,
+  "kind": "stub"
+ },
+ "0x70d414": {
+  "name": "XMsgInProcessCall",
+  "library": "xam.xex",
+  "ordinal": 500,
+  "kind": "stub"
+ },
+ "0x70d424": {
+  "name": "XexGetModuleHandle",
+  "library": "xboxkrnl.exe",
+  "ordinal": 405,
+  "kind": "stub"
+ },
+ "0x70d434": {
+  "name": "XexGetModuleSection",
+  "library": "xboxkrnl.exe",
+  "ordinal": 406,
+  "kind": "stub"
+ },
+ "0x70d444": {
+  "name": "XamUserGetSigninInfo",
+  "library": "xam.xex",
+  "ordinal": 551,
+  "kind": "stub"
+ },
+ "0x70d454": {
+  "name": "KeQuerySystemTime",
+  "library": "xboxkrnl.exe",
+  "ordinal": 132,
+  "kind": "stub"
+ },
+ "0x70d464": {
+  "name": "TlsGetValue",
+  "library": "xboxkrnl.exe",
+  "ordinal": 340,
+  "kind": "stub"
+ },
+ "0x70d474": {
+  "name": "RtlInitializeCriticalSectionAndSpinCount",
+  "library": "xboxkrnl.exe",
+  "ordinal": 303,
+  "kind": "stub"
+ },
+ "0x70d484": {
+  "name": "NtReadFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 240,
+  "kind": "stub"
+ },
+ "0x70d494": {
+  "name": "RtlNtStatusToDosError",
+  "library": "xboxkrnl.exe",
+  "ordinal": 309,
+  "kind": "stub"
+ },
+ "0x70d4a4": {
+  "name": "RtlTryEnterCriticalSection",
+  "library": "xboxkrnl.exe",
+  "ordinal": 321,
+  "kind": "stub"
+ },
+ "0x70d4b4": {
+  "name": "KeRaiseIrqlToDpcLevel",
+  "library": "xboxkrnl.exe",
+  "ordinal": 133,
+  "kind": "stub"
+ },
+ "0x70d4c4": {
+  "name": "KeAcquireSpinLockAtRaisedIrql",
+  "library": "xboxkrnl.exe",
+  "ordinal": 77,
+  "kind": "stub"
+ },
+ "0x70d4d4": {
+  "name": "KeReleaseSpinLockFromRaisedIrql",
+  "library": "xboxkrnl.exe",
+  "ordinal": 137,
+  "kind": "stub"
+ },
+ "0x70d4e4": {
+  "name": "KfLowerIrql",
+  "library": "xboxkrnl.exe",
+  "ordinal": 179,
+  "kind": "stub"
+ },
+ "0x70d4f4": {
+  "name": "NtSetEvent",
+  "library": "xboxkrnl.exe",
+  "ordinal": 246,
+  "kind": "stub"
+ },
+ "0x70d504": {
+  "name": "VdGetSystemCommandBuffer",
+  "library": "xboxkrnl.exe",
+  "ordinal": 445,
+  "kind": "stub"
+ },
+ "0x70d514": {
+  "name": "VdSwap",
+  "library": "xboxkrnl.exe",
+  "ordinal": 603,
+  "kind": "stub"
+ },
+ "0x70d524": {
+  "name": "KeEnterCriticalRegion",
+  "library": "xboxkrnl.exe",
+  "ordinal": 95,
+  "kind": "stub"
+ },
+ "0x70d534": {
+  "name": "VdRetrainEDRAM",
+  "library": "xboxkrnl.exe",
+  "ordinal": 617,
+  "kind": "stub"
+ },
+ "0x70d544": {
+  "name": "KeLeaveCriticalRegion",
+  "library": "xboxkrnl.exe",
+  "ordinal": 125,
+  "kind": "stub"
+ },
+ "0x70d554": {
+  "name": "XGetLaunchDataSize",
+  "library": "xam.xex",
+  "ordinal": 423,
+  "kind": "stub"
+ },
+ "0x70d564": {
+  "name": "XamTaskShouldExit",
+  "library": "xam.xex",
+  "ordinal": 435,
+  "kind": "stub"
+ },
+ "0x70d574": {
+  "name": "XamTaskCloseHandle",
+  "library": "xam.xex",
+  "ordinal": 433,
+  "kind": "stub"
+ },
+ "0x70d584": {
+  "name": "XamTaskSchedule",
+  "library": "xam.xex",
+  "ordinal": 431,
+  "kind": "stub"
+ },
+ "0x70d594": {
+  "name": "XamInputGetCapabilities",
+  "library": "xam.xex",
+  "ordinal": 400,
+  "kind": "stub"
+ },
+ "0x70d5a4": {
+  "name": "XamShowMessageBoxUIEx",
+  "library": "xam.xex",
+  "ordinal": 732,
+  "kind": "stub"
+ },
+ "0x70d5b4": {
+  "name": "XGetLanguage",
+  "library": "xam.xex",
+  "ordinal": 973,
+  "kind": "stub"
+ },
+ "0x70d5c4": {
+  "name": "XGetAVPack",
+  "library": "xam.xex",
+  "ordinal": 971,
+  "kind": "stub"
+ },
+ "0x70d5d4": {
+  "name": "XamTerminateTitle",
+  "library": "xam.xex",
+  "ordinal": 425,
+  "kind": "stub"
+ },
+ "0x70d5e4": {
+  "name": "StfsControlDevice",
+  "library": "xboxkrnl.exe",
+  "ordinal": 602,
+  "kind": "stub"
+ },
+ "0x70d5f4": {
+  "name": "StfsCreateDevice",
+  "library": "xboxkrnl.exe",
+  "ordinal": 601,
+  "kind": "stub"
+ },
+ "0x70d604": {
+  "name": "NtQueryVolumeInformationFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 239,
+  "kind": "stub"
+ },
+ "0x70d614": {
+  "name": "NtClose",
+  "library": "xboxkrnl.exe",
+  "ordinal": 207,
+  "kind": "stub"
+ },
+ "0x70d624": {
+  "name": "NtOpenFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 223,
+  "kind": "stub"
+ },
+ "0x70d634": {
+  "name": "RtlInitAnsiString",
+  "library": "xboxkrnl.exe",
+  "ordinal": 300,
+  "kind": "stub"
+ },
+ "0x70d644": {
+  "name": "__C_specific_handler",
+  "library": "xboxkrnl.exe",
+  "ordinal": 421,
+  "kind": "stub"
+ },
+ "0x70d654": {
+  "name": "RtlImageXexHeaderField",
+  "library": "xboxkrnl.exe",
+  "ordinal": 299,
+  "kind": "stub"
+ },
+ "0x70d664": {
+  "name": "XeKeysConsoleSignatureVerification",
+  "library": "xboxkrnl.exe",
+  "ordinal": 599,
+  "kind": "stub"
+ },
+ "0x70d674": {
+  "name": "XeCryptSha",
+  "library": "xboxkrnl.exe",
+  "ordinal": 402,
+  "kind": "stub"
+ },
+ "0x70d684": {
+  "name": "NtWriteFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 255,
+  "kind": "stub"
+ },
+ "0x70d694": {
+  "name": "XeKeysConsolePrivateKeySign",
+  "library": "xboxkrnl.exe",
+  "ordinal": 598,
+  "kind": "stub"
+ },
+ "0x70d6a4": {
+  "name": "NtCreateFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 210,
+  "kind": "stub"
+ },
+ "0x70d6b4": {
+  "name": "NtAllocateVirtualMemory",
+  "library": "xboxkrnl.exe",
+  "ordinal": 204,
+  "kind": "stub"
+ },
+ "0x70d6c4": {
+  "name": "NtFlushBuffersFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 219,
+  "kind": "stub"
+ },
+ "0x70d6d4": {
+  "name": "NtFreeVirtualMemory",
+  "library": "xboxkrnl.exe",
+  "ordinal": 220,
+  "kind": "stub"
+ },
+ "0x70d6e4": {
+  "name": "IoDismountVolume",
+  "library": "xboxkrnl.exe",
+  "ordinal": 59,
+  "kind": "stub"
+ },
+ "0x70d6f4": {
+  "name": "ObCreateSymbolicLink",
+  "library": "xboxkrnl.exe",
+  "ordinal": 259,
+  "kind": "stub"
+ },
+ "0x70d704": {
+  "name": "ObDeleteSymbolicLink",
+  "library": "xboxkrnl.exe",
+  "ordinal": 260,
+  "kind": "stub"
+ },
+ "0x70d714": {
+  "name": "KeResetEvent",
+  "library": "xboxkrnl.exe",
+  "ordinal": 143,
+  "kind": "stub"
+ },
+ "0x70d724": {
+  "name": "KeWaitForSingleObject",
+  "library": "xboxkrnl.exe",
+  "ordinal": 176,
+  "kind": "stub"
+ },
+ "0x70d734": {
+  "name": "KeSetEvent",
+  "library": "xboxkrnl.exe",
+  "ordinal": 157,
+  "kind": "stub"
+ },
+ "0x70d744": {
+  "name": "XexCheckExecutablePrivilege",
+  "library": "xboxkrnl.exe",
+  "ordinal": 404,
+  "kind": "stub"
+ },
+ "0x70d754": {
+  "name": "ExRegisterTitleTerminateNotification",
+  "library": "xboxkrnl.exe",
+  "ordinal": 21,
+  "kind": "stub"
+ },
+ "0x70d764": {
+  "name": "ObDereferenceObject",
+  "library": "xboxkrnl.exe",
+  "ordinal": 261,
+  "kind": "stub"
+ },
+ "0x70d774": {
+  "name": "NtSetInformationFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 247,
+  "kind": "stub"
+ },
+ "0x70d784": {
+  "name": "FscSetCacheElementCount",
+  "library": "xboxkrnl.exe",
+  "ordinal": 33,
+  "kind": "stub"
+ },
+ "0x70d794": {
+  "name": "NtCreateEvent",
+  "library": "xboxkrnl.exe",
+  "ordinal": 209,
+  "kind": "stub"
+ },
+ "0x70d7a4": {
+  "name": "ExGetXConfigSetting",
+  "library": "xboxkrnl.exe",
+  "ordinal": 16,
+  "kind": "stub"
+ },
+ "0x70d7b4": {
+  "name": "DbgPrint",
+  "library": "xboxkrnl.exe",
+  "ordinal": 3,
+  "kind": "stub"
+ },
+ "0x70d7c4": {
+  "name": "ExCreateThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 13,
+  "kind": "stub"
+ },
+ "0x70d7d4": {
+  "name": "NtDeviceIoControlFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 217,
+  "kind": "stub"
+ },
+ "0x70d7e4": {
+  "name": "IoDismountVolumeByFileHandle",
+  "library": "xboxkrnl.exe",
+  "ordinal": 60,
+  "kind": "stub"
+ },
+ "0x70d7f4": {
+  "name": "IoInvalidDeviceRequest",
+  "library": "xboxkrnl.exe",
+  "ordinal": 65,
+  "kind": "stub"
+ },
+ "0x70d804": {
+  "name": "ObReferenceObject",
+  "library": "xboxkrnl.exe",
+  "ordinal": 271,
+  "kind": "stub"
+ },
+ "0x70d814": {
+  "name": "RtlInitializeCriticalSection",
+  "library": "xboxkrnl.exe",
+  "ordinal": 302,
+  "kind": "stub"
+ },
+ "0x70d824": {
+  "name": "IoCreateDevice",
+  "library": "xboxkrnl.exe",
+  "ordinal": 55,
+  "kind": "stub"
+ },
+ "0x70d834": {
+  "name": "NtQueryInformationFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 232,
+  "kind": "stub"
+ },
+ "0x70d844": {
+  "name": "IoDeleteDevice",
+  "library": "xboxkrnl.exe",
+  "ordinal": 57,
+  "kind": "stub"
+ },
+ "0x70d854": {
+  "name": "ExAllocatePoolTypeWithTag",
+  "library": "xboxkrnl.exe",
+  "ordinal": 11,
+  "kind": "stub"
+ },
+ "0x70d864": {
+  "name": "ExFreePool",
+  "library": "xboxkrnl.exe",
+  "ordinal": 15,
+  "kind": "stub"
+ },
+ "0x70d874": {
+  "name": "RtlCompareStringN",
+  "library": "xboxkrnl.exe",
+  "ordinal": 285,
+  "kind": "stub"
+ },
+ "0x70d884": {
+  "name": "MmQueryAddressProtect",
+  "library": "xboxkrnl.exe",
+  "ordinal": 196,
+  "kind": "stub"
+ },
+ "0x70d894": {
+  "name": "RtlTimeFieldsToTime",
+  "library": "xboxkrnl.exe",
+  "ordinal": 319,
+  "kind": "stub"
+ },
+ "0x70d8a4": {
+  "name": "RtlTimeToTimeFields",
+  "library": "xboxkrnl.exe",
+  "ordinal": 320,
+  "kind": "stub"
+ },
+ "0x70d8b4": {
+  "name": "IoCompleteRequest",
+  "library": "xboxkrnl.exe",
+  "ordinal": 53,
+  "kind": "stub"
+ },
+ "0x70d8c4": {
+  "name": "KfReleaseSpinLock",
+  "library": "xboxkrnl.exe",
+  "ordinal": 180,
+  "kind": "stub"
+ },
+ "0x70d8d4": {
+  "name": "KfAcquireSpinLock",
+  "library": "xboxkrnl.exe",
+  "ordinal": 177,
+  "kind": "stub"
+ },
+ "0x70d8e4": {
+  "name": "KeSetBasePriorityThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 153,
+  "kind": "stub"
+ },
+ "0x70d8f4": {
+  "name": "KeBugCheck",
+  "library": "xboxkrnl.exe",
+  "ordinal": 82,
+  "kind": "stub"
+ },
+ "0x70d904": {
+  "name": "RtlUpcaseUnicodeChar",
+  "library": "xboxkrnl.exe",
+  "ordinal": 329,
+  "kind": "stub"
+ },
+ "0x70d914": {
+  "name": "ObIsTitleObject",
+  "library": "xboxkrnl.exe",
+  "ordinal": 265,
+  "kind": "stub"
+ },
+ "0x70d924": {
+  "name": "IoCheckShareAccess",
+  "library": "xboxkrnl.exe",
+  "ordinal": 52,
+  "kind": "stub"
+ },
+ "0x70d934": {
+  "name": "IoSetShareAccess",
+  "library": "xboxkrnl.exe",
+  "ordinal": 71,
+  "kind": "stub"
+ },
+ "0x70d944": {
+  "name": "IoRemoveShareAccess",
+  "library": "xboxkrnl.exe",
+  "ordinal": 69,
+  "kind": "stub"
+ },
+ "0x70d954": {
+  "name": "NtQueryDirectoryFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 228,
+  "kind": "stub"
+ },
+ "0x70d964": {
+  "name": "NtReadFileScatter",
+  "library": "xboxkrnl.exe",
+  "ordinal": 241,
+  "kind": "stub"
+ },
+ "0x70d974": {
+  "name": "NtDuplicateObject",
+  "library": "xboxkrnl.exe",
+  "ordinal": 218,
+  "kind": "stub"
+ },
+ "0x70d984": {
+  "name": "ExAllocatePool",
+  "library": "xboxkrnl.exe",
+  "ordinal": 9,
+  "kind": "stub"
+ },
+ "0x70d994": {
+  "name": "MmAllocatePhysicalMemoryEx",
+  "library": "xboxkrnl.exe",
+  "ordinal": 186,
+  "kind": "stub"
+ },
+ "0x70d9a4": {
+  "name": "MmQueryAllocationSize",
+  "library": "xboxkrnl.exe",
+  "ordinal": 197,
+  "kind": "stub"
+ },
+ "0x70d9b4": {
+  "name": "MmSetAddressProtect",
+  "library": "xboxkrnl.exe",
+  "ordinal": 199,
+  "kind": "stub"
+ },
+ "0x70d9c4": {
+  "name": "MmFreePhysicalMemory",
+  "library": "xboxkrnl.exe",
+  "ordinal": 189,
+  "kind": "stub"
+ },
+ "0x70d9d4": {
+  "name": "ObOpenObjectByPointer",
+  "library": "xboxkrnl.exe",
+  "ordinal": 270,
+  "kind": "stub"
+ },
+ "0x70d9e4": {
+  "name": "ObReferenceObjectByHandle",
+  "library": "xboxkrnl.exe",
+  "ordinal": 272,
+  "kind": "stub"
+ },
+ "0x70d9f4": {
+  "name": "NtSuspendThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 252,
+  "kind": "stub"
+ },
+ "0x70da04": {
+  "name": "KeSetAffinityThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 151,
+  "kind": "stub"
+ },
+ "0x70da14": {
+  "name": "HalReturnToFirmware",
+  "library": "xboxkrnl.exe",
+  "ordinal": 40,
+  "kind": "stub"
+ },
+ "0x70da24": {
+  "name": "ExTerminateThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 25,
+  "kind": "stub"
+ },
+ "0x70da34": {
+  "name": "RtlFillMemoryUlong",
+  "library": "xboxkrnl.exe",
+  "ordinal": 294,
+  "kind": "stub"
+ },
+ "0x70da44": {
+  "name": "KeBugCheckEx",
+  "library": "xboxkrnl.exe",
+  "ordinal": 83,
+  "kind": "stub"
+ },
+ "0x70da54": {
+  "name": "KeGetCurrentProcessType",
+  "library": "xboxkrnl.exe",
+  "ordinal": 102,
+  "kind": "stub"
+ },
+ "0x70da64": {
+  "name": "RtlCompareMemoryUlong",
+  "library": "xboxkrnl.exe",
+  "ordinal": 283,
+  "kind": "stub"
+ },
+ "0x70da74": {
+  "name": "NtQueryVirtualMemory",
+  "library": "xboxkrnl.exe",
+  "ordinal": 238,
+  "kind": "stub"
+ },
+ "0x70da84": {
+  "name": "RtlRaiseException",
+  "library": "xboxkrnl.exe",
+  "ordinal": 310,
+  "kind": "stub"
+ },
+ "0x70da94": {
+  "name": "XGetGameRegion",
+  "library": "xam.xex",
+  "ordinal": 972,
+  "kind": "stub"
+ },
+ "0x70daa4": {
+  "name": "XCustomGetCurrentGamercard",
+  "library": "xam.xex",
+  "ordinal": 479,
+  "kind": "stub"
+ },
+ "0x70dab4": {
+  "name": "XCustomGetLastActionPressEx",
+  "library": "xam.xex",
+  "ordinal": 476,
+  "kind": "stub"
+ },
+ "0x70dac4": {
+  "name": "XNotifyDelayUI",
+  "library": "xam.xex",
+  "ordinal": 653,
+  "kind": "stub"
+ },
+ "0x70dad4": {
+  "name": "XNotifyPositionUI",
+  "library": "xam.xex",
+  "ordinal": 652,
+  "kind": "stub"
+ },
+ "0x70dae4": {
+  "name": "XCustomSetDynamicActions",
+  "library": "xam.xex",
+  "ordinal": 474,
+  "kind": "stub"
+ },
+ "0x70daf4": {
+  "name": "XGetVideoMode",
+  "library": "xam.xex",
+  "ordinal": 977,
+  "kind": "stub"
+ },
+ "0x70db04": {
+  "name": "XCustomRegisterDynamicActions",
+  "library": "xam.xex",
+  "ordinal": 477,
+  "kind": "stub"
+ },
+ "0x70db14": {
+  "name": "XCustomUnregisterDynamicActions",
+  "library": "xam.xex",
+  "ordinal": 478,
+  "kind": "stub"
+ },
+ "0x70db24": {
+  "name": "XamEnableInactivityProcessing",
+  "library": "xam.xex",
+  "ordinal": 416,
+  "kind": "stub"
+ },
+ "0x70db34": {
+  "name": "XamResetInactivity",
+  "library": "xam.xex",
+  "ordinal": 417,
+  "kind": "stub"
+ },
+ "0x70db44": {
+  "name": "XamContentCreateEx",
+  "library": "xam.xex",
+  "ordinal": 601,
+  "kind": "stub"
+ },
+ "0x70db54": {
+  "name": "XamContentDelete",
+  "library": "xam.xex",
+  "ordinal": 603,
+  "kind": "stub"
+ },
+ "0x70db64": {
+  "name": "XamContentClose",
+  "library": "xam.xex",
+  "ordinal": 602,
+  "kind": "stub"
+ },
+ "0x70db74": {
+  "name": "XamContentFlush",
+  "library": "xam.xex",
+  "ordinal": 615,
+  "kind": "stub"
+ },
+ "0x70db84": {
+  "name": "XamContentCreateEnumerator",
+  "library": "xam.xex",
+  "ordinal": 604,
+  "kind": "stub"
+ },
+ "0x70db94": {
+  "name": "XamContentGetDeviceData",
+  "library": "xam.xex",
+  "ordinal": 606,
+  "kind": "stub"
+ },
+ "0x70dba4": {
+  "name": "XMsgStartIORequest",
+  "library": "xam.xex",
+  "ordinal": 503,
+  "kind": "stub"
+ },
+ "0x70dbb4": {
+  "name": "XamEnumerate",
+  "library": "xam.xex",
+  "ordinal": 592,
+  "kind": "stub"
+ },
+ "0x70dbc4": {
+  "name": "XamShowCustomMessageComposeUI",
+  "library": "xam.xex",
+  "ordinal": 741,
+  "kind": "stub"
+ },
+ "0x70dbd4": {
+  "name": "XamShowMarketplaceDownloadItemsUI",
+  "library": "xam.xex",
+  "ordinal": 743,
+  "kind": "stub"
+ },
+ "0x70dbe4": {
+  "name": "XamShowSigninUI",
+  "library": "xam.xex",
+  "ordinal": 700,
+  "kind": "stub"
+ },
+ "0x70dbf4": {
+  "name": "XamShowFriendsUI",
+  "library": "xam.xex",
+  "ordinal": 703,
+  "kind": "stub"
+ },
+ "0x70dc04": {
+  "name": "XamShowKeyboardUI",
+  "library": "xam.xex",
+  "ordinal": 705,
+  "kind": "stub"
+ },
+ "0x70dc14": {
+  "name": "XamShowGamerCardUIForXUID",
+  "library": "xam.xex",
+  "ordinal": 725,
+  "kind": "stub"
+ },
+ "0x70dc24": {
+  "name": "XamShowPlayerReviewUI",
+  "library": "xam.xex",
+  "ordinal": 710,
+  "kind": "stub"
+ },
+ "0x70dc34": {
+  "name": "XamShowMarketplaceUI",
+  "library": "xam.xex",
+  "ordinal": 711,
+  "kind": "stub"
+ },
+ "0x70dc44": {
+  "name": "XamShowDeviceSelectorUI",
+  "library": "xam.xex",
+  "ordinal": 715,
+  "kind": "stub"
+ },
+ "0x70dc54": {
+  "name": "XamShowMessageComposeUI",
+  "library": "xam.xex",
+  "ordinal": 716,
+  "kind": "stub"
+ },
+ "0x70dc64": {
+  "name": "XamShowFriendRequestUI",
+  "library": "xam.xex",
+  "ordinal": 718,
+  "kind": "stub"
+ },
+ "0x70dc74": {
+  "name": "XamShowDirtyDiscErrorUI",
+  "library": "xam.xex",
+  "ordinal": 729,
+  "kind": "stub"
+ },
+ "0x70dc84": {
+  "name": "XamUserGetName",
+  "library": "xam.xex",
+  "ordinal": 526,
+  "kind": "stub"
+ },
+ "0x70dc94": {
+  "name": "XamUserAreUsersFriends",
+  "library": "xam.xex",
+  "ordinal": 531,
+  "kind": "stub"
+ },
+ "0x70dca4": {
+  "name": "XamUserCreateAchievementEnumerator",
+  "library": "xam.xex",
+  "ordinal": 750,
+  "kind": "stub"
+ },
+ "0x70dcb4": {
+  "name": "XamUserGetXUID",
+  "library": "xam.xex",
+  "ordinal": 522,
+  "kind": "stub"
+ },
+ "0x70dcc4": {
+  "name": "XamLaunchNewImage",
+  "library": "xam.xex",
+  "ordinal": 420,
+  "kind": "stub"
+ },
+ "0x70dcd4": {
+  "name": "XamNotifyCreateListener",
+  "library": "xam.xex",
+  "ordinal": 650,
+  "kind": "stub"
+ },
+ "0x70dce4": {
+  "name": "XamGetExecutionId",
+  "library": "xam.xex",
+  "ordinal": 640,
+  "kind": "stub"
+ },
+ "0x70dcf4": {
+  "name": "XeCryptBnQw_SwapDwQwLeBe",
+  "library": "xboxkrnl.exe",
+  "ordinal": 368,
+  "kind": "stub"
+ },
+ "0x70dd04": {
+  "name": "XeCryptBnQwNeRsaPubCrypt",
+  "library": "xboxkrnl.exe",
+  "ordinal": 365,
+  "kind": "stub"
+ },
+ "0x70dd14": {
+  "name": "XeCryptBnDwLePkcs1Verify",
+  "library": "xboxkrnl.exe",
+  "ordinal": 355,
+  "kind": "stub"
+ },
+ "0x70dd24": {
+  "name": "XeCryptRandom",
+  "library": "xboxkrnl.exe",
+  "ordinal": 394,
+  "kind": "stub"
+ },
+ "0x70dd34": {
+  "name": "XeCryptAesKey",
+  "library": "xboxkrnl.exe",
+  "ordinal": 345,
+  "kind": "stub"
+ },
+ "0x70dd44": {
+  "name": "XeCryptAesCbc",
+  "library": "xboxkrnl.exe",
+  "ordinal": 347,
+  "kind": "stub"
+ },
+ "0x70dd54": {
+  "name": "XeCryptBnDwLePkcs1Format",
+  "library": "xboxkrnl.exe",
+  "ordinal": 354,
+  "kind": "stub"
+ },
+ "0x70dd64": {
+  "name": "XAudioGetSpeakerConfig",
+  "library": "xboxkrnl.exe",
+  "ordinal": 511,
+  "kind": "stub"
+ },
+ "0x70dd74": {
+  "name": "TlsSetValue",
+  "library": "xboxkrnl.exe",
+  "ordinal": 341,
+  "kind": "stub"
+ },
+ "0x70dd84": {
+  "name": "RtlUnwind",
+  "library": "xboxkrnl.exe",
+  "ordinal": 327,
+  "kind": "stub"
+ },
+ "0x70dd94": {
+  "name": "TlsAlloc",
+  "library": "xboxkrnl.exe",
+  "ordinal": 338,
+  "kind": "stub"
+ },
+ "0x70dda4": {
+  "name": "TlsFree",
+  "library": "xboxkrnl.exe",
+  "ordinal": 339,
+  "kind": "stub"
+ },
+ "0x70ddb4": {
+  "name": "KeEnableFpuExceptions",
+  "library": "xboxkrnl.exe",
+  "ordinal": 93,
+  "kind": "stub"
+ },
+ "0x70ddc4": {
+  "name": "RtlCaptureContext",
+  "library": "xboxkrnl.exe",
+  "ordinal": 281,
+  "kind": "stub"
+ },
+ "0x70ddd4": {
+  "name": "MmQueryStatistics",
+  "library": "xboxkrnl.exe",
+  "ordinal": 198,
+  "kind": "stub"
+ },
+ "0x70dde4": {
+  "name": "NtYieldExecution",
+  "library": "xboxkrnl.exe",
+  "ordinal": 257,
+  "kind": "stub"
+ },
+ "0x70ddf4": {
+  "name": "XexGetProcedureAddress",
+  "library": "xboxkrnl.exe",
+  "ordinal": 407,
+  "kind": "stub"
+ },
+ "0x70de04": {
+  "name": "XexLoadImage",
+  "library": "xboxkrnl.exe",
+  "ordinal": 409,
+  "kind": "stub"
+ },
+ "0x70de14": {
+  "name": "XeCryptShaInit",
+  "library": "xboxkrnl.exe",
+  "ordinal": 399,
+  "kind": "stub"
+ },
+ "0x70de24": {
+  "name": "XeCryptShaUpdate",
+  "library": "xboxkrnl.exe",
+  "ordinal": 400,
+  "kind": "stub"
+ },
+ "0x70de34": {
+  "name": "XeCryptShaFinal",
+  "library": "xboxkrnl.exe",
+  "ordinal": 401,
+  "kind": "stub"
+ },
+ "0x70de44": {
+  "name": "NtQueryFullAttributesFile",
+  "library": "xboxkrnl.exe",
+  "ordinal": 231,
+  "kind": "stub"
+ },
+ "0x70de54": {
+  "name": "KeQueryPerformanceFrequency",
+  "library": "xboxkrnl.exe",
+  "ordinal": 131,
+  "kind": "stub"
+ },
+ "0x70de64": {
+  "name": "NtCreateMutant",
+  "library": "xboxkrnl.exe",
+  "ordinal": 212,
+  "kind": "stub"
+ },
+ "0x70de74": {
+  "name": "NtCreateSemaphore",
+  "library": "xboxkrnl.exe",
+  "ordinal": 213,
+  "kind": "stub"
+ },
+ "0x70de84": {
+  "name": "NtWaitForMultipleObjectsEx",
+  "library": "xboxkrnl.exe",
+  "ordinal": 254,
+  "kind": "stub"
+ },
+ "0x70de94": {
+  "name": "NtClearEvent",
+  "library": "xboxkrnl.exe",
+  "ordinal": 206,
+  "kind": "stub"
+ },
+ "0x70dea4": {
+  "name": "NtCreateIoCompletion",
+  "library": "xboxkrnl.exe",
+  "ordinal": 211,
+  "kind": "stub"
+ },
+ "0x70deb4": {
+  "name": "NtResumeThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 245,
+  "kind": "stub"
+ },
+ "0x70dec4": {
+  "name": "MmCreateKernelStack",
+  "library": "xboxkrnl.exe",
+  "ordinal": 187,
+  "kind": "stub"
+ },
+ "0x70ded4": {
+  "name": "MmDeleteKernelStack",
+  "library": "xboxkrnl.exe",
+  "ordinal": 188,
+  "kind": "stub"
+ },
+ "0x70dee4": {
+  "name": "RtlVsnprintf",
+  "library": "xboxkrnl.exe",
+  "ordinal": 333,
+  "kind": "stub"
+ },
+ "0x70def4": {
+  "name": "RtlFreeAnsiString",
+  "library": "xboxkrnl.exe",
+  "ordinal": 295,
+  "kind": "stub"
+ },
+ "0x70df04": {
+  "name": "RtlUnicodeStringToAnsiString",
+  "library": "xboxkrnl.exe",
+  "ordinal": 322,
+  "kind": "stub"
+ },
+ "0x70df14": {
+  "name": "RtlInitUnicodeString",
+  "library": "xboxkrnl.exe",
+  "ordinal": 301,
+  "kind": "stub"
+ },
+ "0x70df24": {
+  "name": "RtlUnicodeToMultiByteN",
+  "library": "xboxkrnl.exe",
+  "ordinal": 323,
+  "kind": "stub"
+ },
+ "0x70df34": {
+  "name": "RtlMultiByteToUnicodeN",
+  "library": "xboxkrnl.exe",
+  "ordinal": 307,
+  "kind": "stub"
+ },
+ "0x70df44": {
+  "name": "KeDelayExecutionThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 90,
+  "kind": "stub"
+ },
+ "0x70df54": {
+  "name": "KeSetCurrentStackPointers",
+  "library": "xboxkrnl.exe",
+  "ordinal": 155,
+  "kind": "stub"
+ },
+ "0x70df64": {
+  "name": "VdVerifyMEInitCommand",
+  "library": "xboxkrnl.exe",
+  "ordinal": 479,
+  "kind": "stub"
+ },
+ "0x70df74": {
+  "name": "VdEnableRingBufferRPtrWriteBack",
+  "library": "xboxkrnl.exe",
+  "ordinal": 438,
+  "kind": "stub"
+ },
+ "0x70df84": {
+  "name": "VdInitializeRingBuffer",
+  "library": "xboxkrnl.exe",
+  "ordinal": 451,
+  "kind": "stub"
+ },
+ "0x70df94": {
+  "name": "MmGetPhysicalAddress",
+  "library": "xboxkrnl.exe",
+  "ordinal": 190,
+  "kind": "stub"
+ },
+ "0x70dfa4": {
+  "name": "VdSetSystemCommandBufferGpuIdentifierAddress",
+  "library": "xboxkrnl.exe",
+  "ordinal": 473,
+  "kind": "stub"
+ },
+ "0x70dfb4": {
+  "name": "VdEnableDisableClockGating",
+  "library": "xboxkrnl.exe",
+  "ordinal": 436,
+  "kind": "stub"
+ },
+ "0x70dfc4": {
+  "name": "VdPersistDisplay",
+  "library": "xboxkrnl.exe",
+  "ordinal": 455,
+  "kind": "stub"
+ },
+ "0x70dfd4": {
+  "name": "RtlSprintf",
+  "library": "xboxkrnl.exe",
+  "ordinal": 315,
+  "kind": "stub"
+ },
+ "0x70dfe4": {
+  "name": "VdGetCurrentDisplayGamma",
+  "library": "xboxkrnl.exe",
+  "ordinal": 441,
+  "kind": "stub"
+ },
+ "0x70dff4": {
+  "name": "VdShutdownEngines",
+  "library": "xboxkrnl.exe",
+  "ordinal": 476,
+  "kind": "stub"
+ },
+ "0x70e004": {
+  "name": "VdQueryVideoMode",
+  "library": "xboxkrnl.exe",
+  "ordinal": 458,
+  "kind": "stub"
+ },
+ "0x70e014": {
+  "name": "VdGetCurrentDisplayInformation",
+  "library": "xboxkrnl.exe",
+  "ordinal": 442,
+  "kind": "stub"
+ },
+ "0x70e024": {
+  "name": "VdSetDisplayMode",
+  "library": "xboxkrnl.exe",
+  "ordinal": 467,
+  "kind": "stub"
+ },
+ "0x70e034": {
+  "name": "VdSetGraphicsInterruptCallback",
+  "library": "xboxkrnl.exe",
+  "ordinal": 469,
+  "kind": "stub"
+ },
+ "0x70e044": {
+  "name": "VdInitializeEngines",
+  "library": "xboxkrnl.exe",
+  "ordinal": 450,
+  "kind": "stub"
+ },
+ "0x70e054": {
+  "name": "VdIsHSIOTrainingSucceeded",
+  "library": "xboxkrnl.exe",
+  "ordinal": 454,
+  "kind": "stub"
+ },
+ "0x70e064": {
+  "name": "KeLockL2",
+  "library": "xboxkrnl.exe",
+  "ordinal": 107,
+  "kind": "stub"
+ },
+ "0x70e074": {
+  "name": "KeUnlockL2",
+  "library": "xboxkrnl.exe",
+  "ordinal": 108,
+  "kind": "stub"
+ },
+ "0x70e084": {
+  "name": "VdQueryVideoFlags",
+  "library": "xboxkrnl.exe",
+  "ordinal": 457,
+  "kind": "stub"
+ },
+ "0x70e094": {
+  "name": "VdCallGraphicsNotificationRoutines",
+  "library": "xboxkrnl.exe",
+  "ordinal": 433,
+  "kind": "stub"
+ },
+ "0x70e0a4": {
+  "name": "VdInitializeScalerCommandBuffer",
+  "library": "xboxkrnl.exe",
+  "ordinal": 453,
+  "kind": "stub"
+ },
+ "0x70e0b4": {
+  "name": "VdRetrainEDRAMWorker",
+  "library": "xboxkrnl.exe",
+  "ordinal": 618,
+  "kind": "stub"
+ },
+ "0x70e0c4": {
+  "name": "NetDll_XNetStartup",
+  "library": "xam.xex",
+  "ordinal": 51,
+  "kind": "stub"
+ },
+ "0x70e0d4": {
+  "name": "NetDll_XNetCleanup",
+  "library": "xam.xex",
+  "ordinal": 52,
+  "kind": "stub"
+ },
+ "0x70e0e4": {
+  "name": "NetDll_XNetRandom",
+  "library": "xam.xex",
+  "ordinal": 53,
+  "kind": "stub"
+ },
+ "0x70e0f4": {
+  "name": "NetDll_XNetCreateKey",
+  "library": "xam.xex",
+  "ordinal": 54,
+  "kind": "stub"
+ },
+ "0x70e104": {
+  "name": "NetDll_XNetRegisterKey",
+  "library": "xam.xex",
+  "ordinal": 55,
+  "kind": "stub"
+ },
+ "0x70e114": {
+  "name": "NetDll_XNetUnregisterKey",
+  "library": "xam.xex",
+  "ordinal": 56,
+  "kind": "stub"
+ },
+ "0x70e124": {
+  "name": "NetDll_XNetXnAddrToInAddr",
+  "library": "xam.xex",
+  "ordinal": 57,
+  "kind": "stub"
+ },
+ "0x70e134": {
+  "name": "NetDll_XNetServerToInAddr",
+  "library": "xam.xex",
+  "ordinal": 58,
+  "kind": "stub"
+ },
+ "0x70e144": {
+  "name": "NetDll_XNetInAddrToXnAddr",
+  "library": "xam.xex",
+  "ordinal": 60,
+  "kind": "stub"
+ },
+ "0x70e154": {
+  "name": "NetDll_XNetUnregisterInAddr",
+  "library": "xam.xex",
+  "ordinal": 63,
+  "kind": "stub"
+ },
+ "0x70e164": {
+  "name": "NetDll_XNetXnAddrToMachineId",
+  "library": "xam.xex",
+  "ordinal": 64,
+  "kind": "stub"
+ },
+ "0x70e174": {
+  "name": "NetDll_XNetConnect",
+  "library": "xam.xex",
+  "ordinal": 65,
+  "kind": "stub"
+ },
+ "0x70e184": {
+  "name": "NetDll_XNetGetConnectStatus",
+  "library": "xam.xex",
+  "ordinal": 66,
+  "kind": "stub"
+ },
+ "0x70e194": {
+  "name": "NetDll_XNetQosListen",
+  "library": "xam.xex",
+  "ordinal": 69,
+  "kind": "stub"
+ },
+ "0x70e1a4": {
+  "name": "NetDll_XNetQosLookup",
+  "library": "xam.xex",
+  "ordinal": 70,
+  "kind": "stub"
+ },
+ "0x70e1b4": {
+  "name": "NetDll_XNetQosServiceLookup",
+  "library": "xam.xex",
+  "ordinal": 71,
+  "kind": "stub"
+ },
+ "0x70e1c4": {
+  "name": "NetDll_XNetQosRelease",
+  "library": "xam.xex",
+  "ordinal": 72,
+  "kind": "stub"
+ },
+ "0x70e1d4": {
+  "name": "NetDll_XNetGetTitleXnAddr",
+  "library": "xam.xex",
+  "ordinal": 73,
+  "kind": "stub"
+ },
+ "0x70e1e4": {
+  "name": "NetDll_XNetGetEthernetLinkStatus",
+  "library": "xam.xex",
+  "ordinal": 75,
+  "kind": "stub"
+ },
+ "0x70e1f4": {
+  "name": "NetDll_XNetQosGetListenStats",
+  "library": "xam.xex",
+  "ordinal": 77,
+  "kind": "stub"
+ },
+ "0x70e204": {
+  "name": "NetDll_WSAStartup",
+  "library": "xam.xex",
+  "ordinal": 1,
+  "kind": "stub"
+ },
+ "0x70e214": {
+  "name": "NetDll_WSACleanup",
+  "library": "xam.xex",
+  "ordinal": 2,
+  "kind": "stub"
+ },
+ "0x70e224": {
+  "name": "NetDll_socket",
+  "library": "xam.xex",
+  "ordinal": 3,
+  "kind": "stub"
+ },
+ "0x70e234": {
+  "name": "NetDll_closesocket",
+  "library": "xam.xex",
+  "ordinal": 4,
+  "kind": "stub"
+ },
+ "0x70e244": {
+  "name": "NetDll_shutdown",
+  "library": "xam.xex",
+  "ordinal": 5,
+  "kind": "stub"
+ },
+ "0x70e254": {
+  "name": "NetDll_ioctlsocket",
+  "library": "xam.xex",
+  "ordinal": 6,
+  "kind": "stub"
+ },
+ "0x70e264": {
+  "name": "NetDll_setsockopt",
+  "library": "xam.xex",
+  "ordinal": 7,
+  "kind": "stub"
+ },
+ "0x70e274": {
+  "name": "NetDll_bind",
+  "library": "xam.xex",
+  "ordinal": 11,
+  "kind": "stub"
+ },
+ "0x70e284": {
+  "name": "NetDll_connect",
+  "library": "xam.xex",
+  "ordinal": 12,
+  "kind": "stub"
+ },
+ "0x70e294": {
+  "name": "NetDll_listen",
+  "library": "xam.xex",
+  "ordinal": 13,
+  "kind": "stub"
+ },
+ "0x70e2a4": {
+  "name": "NetDll_accept",
+  "library": "xam.xex",
+  "ordinal": 14,
+  "kind": "stub"
+ },
+ "0x70e2b4": {
+  "name": "NetDll_select",
+  "library": "xam.xex",
+  "ordinal": 15,
+  "kind": "stub"
+ },
+ "0x70e2c4": {
+  "name": "NetDll_recv",
+  "library": "xam.xex",
+  "ordinal": 18,
+  "kind": "stub"
+ },
+ "0x70e2d4": {
+  "name": "NetDll_recvfrom",
+  "library": "xam.xex",
+  "ordinal": 20,
+  "kind": "stub"
+ },
+ "0x70e2e4": {
+  "name": "NetDll_send",
+  "library": "xam.xex",
+  "ordinal": 22,
+  "kind": "stub"
+ },
+ "0x70e2f4": {
+  "name": "NetDll_sendto",
+  "library": "xam.xex",
+  "ordinal": 24,
+  "kind": "stub"
+ },
+ "0x70e304": {
+  "name": "NetDll_inet_addr",
+  "library": "xam.xex",
+  "ordinal": 26,
+  "kind": "stub"
+ },
+ "0x70e314": {
+  "name": "NetDll_WSAGetLastError",
+  "library": "xam.xex",
+  "ordinal": 27,
+  "kind": "stub"
+ },
+ "0x70e324": {
+  "name": "NetDll___WSAFDIsSet",
+  "library": "xam.xex",
+  "ordinal": 34,
+  "kind": "stub"
+ },
+ "0x70e334": {
+  "name": "XamFree",
+  "library": "xam.xex",
+  "ordinal": 492,
+  "kind": "stub"
+ },
+ "0x70e344": {
+  "name": "XamAlloc",
+  "library": "xam.xex",
+  "ordinal": 490,
+  "kind": "stub"
+ },
+ "0x70e354": {
+  "name": "XNetLogonGetMachineID",
+  "library": "xam.xex",
+  "ordinal": 309,
+  "kind": "stub"
+ },
+ "0x70e364": {
+  "name": "XNetLogonGetTitleID",
+  "library": "xam.xex",
+  "ordinal": 310,
+  "kind": "stub"
+ },
+ "0x70e374": {
+  "name": "XamSessionRefObjByHandle",
+  "library": "xam.xex",
+  "ordinal": 791,
+  "kind": "stub"
+ },
+ "0x70e384": {
+  "name": "XamSessionCreateHandle",
+  "library": "xam.xex",
+  "ordinal": 790,
+  "kind": "stub"
+ },
+ "0x70e394": {
+  "name": "XamGetPrivateEnumStructureFromHandle",
+  "library": "xam.xex",
+  "ordinal": 591,
+  "kind": "stub"
+ },
+ "0x70e3a4": {
+  "name": "XamCreateEnumeratorHandle",
+  "library": "xam.xex",
+  "ordinal": 590,
+  "kind": "stub"
+ },
+ "0x70e3b4": {
+  "name": "XamUserReadProfileSettings",
+  "library": "xam.xex",
+  "ordinal": 537,
+  "kind": "stub"
+ },
+ "0x70e3c4": {
+  "name": "XamUserWriteProfileSettings",
+  "library": "xam.xex",
+  "ordinal": 538,
+  "kind": "stub"
+ },
+ "0x70e3d4": {
+  "name": "XamVoiceHeadsetPresent",
+  "library": "xam.xex",
+  "ordinal": 781,
+  "kind": "stub"
+ },
+ "0x70e3e4": {
+  "name": "XamVoiceClose",
+  "library": "xam.xex",
+  "ordinal": 783,
+  "kind": "stub"
+ },
+ "0x70e3f4": {
+  "name": "XMsgCancelIORequest",
+  "library": "xam.xex",
+  "ordinal": 504,
+  "kind": "stub"
+ },
+ "0x70e404": {
+  "name": "XamVoiceSubmitPacket",
+  "library": "xam.xex",
+  "ordinal": 782,
+  "kind": "stub"
+ },
+ "0x70e414": {
+  "name": "XamVoiceCreate",
+  "library": "xam.xex",
+  "ordinal": 780,
+  "kind": "stub"
+ },
+ "0x70e424": {
+  "name": "XMsgStartIORequestEx",
+  "library": "xam.xex",
+  "ordinal": 508,
+  "kind": "stub"
+ },
+ "0x70e434": {
+  "name": "KeTryToAcquireSpinLockAtRaisedIrql",
+  "library": "xboxkrnl.exe",
+  "ordinal": 174,
+  "kind": "stub"
+ },
+ "0x70e444": {
+  "name": "XAudioRegisterRenderDriverClient",
+  "library": "xboxkrnl.exe",
+  "ordinal": 499,
+  "kind": "stub"
+ },
+ "0x70e454": {
+  "name": "XAudioUnregisterRenderDriverClient",
+  "library": "xboxkrnl.exe",
+  "ordinal": 500,
+  "kind": "stub"
+ },
+ "0x70e464": {
+  "name": "XAudioSubmitRenderDriverFrame",
+  "library": "xboxkrnl.exe",
+  "ordinal": 501,
+  "kind": "stub"
+ },
+ "0x70e474": {
+  "name": "KeReleaseSemaphore",
+  "library": "xboxkrnl.exe",
+  "ordinal": 136,
+  "kind": "stub"
+ },
+ "0x70e484": {
+  "name": "XAudioGetVoiceCategoryVolume",
+  "library": "xboxkrnl.exe",
+  "ordinal": 504,
+  "kind": "stub"
+ },
+ "0x70e494": {
+  "name": "XAudioGetVoiceCategoryVolumeChangeMask",
+  "library": "xboxkrnl.exe",
+  "ordinal": 503,
+  "kind": "stub"
+ },
+ "0x70e4a4": {
+  "name": "KeWaitForMultipleObjects",
+  "library": "xboxkrnl.exe",
+  "ordinal": 175,
+  "kind": "stub"
+ },
+ "0x70e4b4": {
+  "name": "KeResumeThread",
+  "library": "xboxkrnl.exe",
+  "ordinal": 146,
+  "kind": "stub"
+ },
+ "0x70e4c4": {
+  "name": "KeInitializeSemaphore",
+  "library": "xboxkrnl.exe",
+  "ordinal": 116,
+  "kind": "stub"
+ },
+ "0x70e4d4": {
+  "name": "XMAReleaseContext",
+  "library": "xboxkrnl.exe",
+  "ordinal": 550,
+  "kind": "stub"
+ },
+ "0x70e4e4": {
+  "name": "XMACreateContext",
+  "library": "xboxkrnl.exe",
+  "ordinal": 548,
+  "kind": "stub"
+ },
+ "0x70e4f4": {
+  "name": "ObLookupAnyThreadByThreadId",
+  "library": "xboxkrnl.exe",
+  "ordinal": 266,
+  "kind": "stub"
+ },
+ "0x70e504": {
+  "name": "RtlImageNtHeader",
+  "library": "xboxkrnl.exe",
+  "ordinal": 425,
+  "kind": "stub"
+ },
+ "0x70e514": {
+  "name": "MmIsAddressValid",
+  "library": "xboxkrnl.exe",
+  "ordinal": 191,
+  "kind": "stub"
+ },
+ "0x70e524": {
+  "name": "NtCancelTimer",
+  "library": "xboxkrnl.exe",
+  "ordinal": 205,
+  "kind": "stub"
+ },
+ "0x70e534": {
+  "name": "NtSetTimerEx",
+  "library": "xboxkrnl.exe",
+  "ordinal": 250,
+  "kind": "stub"
+ },
+ "0x70e544": {
+  "name": "NtCreateTimer",
+  "library": "xboxkrnl.exe",
+  "ordinal": 215,
+  "kind": "stub"
+ }
+}

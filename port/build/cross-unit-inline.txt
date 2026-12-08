@@ -1,0 +1,11 @@
+# port/build/cross-unit-inline.txt: game functions defined `inline` (or `__forceinline`, which the PC build spells
+# `inline`) in one unit's .cpp and called from other units, if any remain unguarded.
+#
+# Audited on x86_64 + ThinLTO: all 80 legacy entries have already been resolved upstream (either guarded with
+# `#if defined(_XBOX) && !defined(__clang__)` in their defining src/*.cpp, moved to headers, or removed). Keeping
+# obsolete `-force-attribute=<name>:noinline` entries here prevented hot functions such as `half_to_real`,
+# `generate_random_seed`, `c_render_method::get_is_transparent`, `normalize_and_clamp_linear`,
+# `rasterizer_set_alpha_test_enabled`, and `c_structure_renderer::render_decorators` from inlining even within
+# their own translation units or across units under ThinLTO.
+#
+# Leave empty unless a non-LTO build ever exposes a new unguarded cross-unit `inline` definition.

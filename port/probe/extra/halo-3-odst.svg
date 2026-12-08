@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="128" viewBox="0 0 512 128"
+     role="img" aria-labelledby="logo-title">
+  <title id="logo-title">Halo 3: ODST</title>
+  <defs>
+    <linearGradient id="metal" gradientUnits="userSpaceOnUse" x1="0" y1="3.3" x2="0" y2="57.7">
+      <stop offset="0.0000" stop-color="#bfc8ba"/>
+      <stop offset="0.1140" stop-color="#b6c2b6"/>
+      <stop offset="0.2794" stop-color="#acb2a9"/>
+      <stop offset="0.4265" stop-color="#99a297"/>
+      <stop offset="0.5919" stop-color="#828b82"/>
+      <stop offset="0.7022" stop-color="#7c837b"/>
+      <stop offset="0.8309" stop-color="#727a73"/>
+      <stop offset="0.9596" stop-color="#72746c"/>
+      <stop offset="1.0000" stop-color="#71736b"/>
+    </linearGradient>
+    <linearGradient id="edge-fade" gradientUnits="userSpaceOnUse" x1="482" y1="34" x2="502" y2="36">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset=".30" stop-color="#fff" stop-opacity=".992"/>
+      <stop offset=".52" stop-color="#fff" stop-opacity=".96"/>
+      <stop offset=".71" stop-color="#fff" stop-opacity=".92"/>
+      <stop offset=".85" stop-color="#fff" stop-opacity=".875"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".825"/>
+    </linearGradient>
+    <mask id="edge-opacity" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="128">
+      <rect width="512" height="128" fill="url(#edge-fade)"/>
+    </mask>
+    <filter id="letter-shadow" filterUnits="userSpaceOnUse" x="-20" y="-20"
+            width="552" height="168" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="2.75"/>
+      <feOffset dy="6.25"/>
+      <feComponentTransfer result="soft"><feFuncA type="linear" slope=".56"/></feComponentTransfer>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.05"/>
+      <feOffset dy="1.8"/>
+      <feComponentTransfer result="contact"><feFuncA type="linear" slope=".44"/></feComponentTransfer>
+      <feMerge><feMergeNode in="soft"/><feMergeNode in="contact"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g mask="url(#edge-opacity)" filter="url(#letter-shadow)">
+    <g id="halo-3" fill="url(#metal)">
+      <path id="H" d="M 9.01 5.47 H 31.25 V 27.71 H 72.44 V 11.67 C 78.62 11.67 85.89 13.22 88.2 17.68 V 49.99 H
+          93.27 V 52.51 H 88.2 V 54.99 H 78.04 V 52.51 H 72.44 V 33 H 36.36 V 45.83 C 36.36 50.26 41.03
+          52.32 44.95 52.32 H 47 V 54.99 H 42.79 L 40.76 57 H 23.75 V 54.99 H 10.78 V 52.32 H 17.75 V
+          11.96 C 17.75 10.18 15.42 8.17 13.85 8.17 H 9.01 Z"/>
+      <path id="A" d="M 150.69 5.1 L 193.09 50 H 202.25 V 52.48 H 191.01 V 54.63 H 177.65 C 177.65 53.06 176.22 52.48
+          173.4 52.48 H 170.46 V 50 H 174.84 L 159.14 32.52 H 141.38 L 130.06 45.81 C 128.31 48.08 129.31
+          50 132.05 50 H 137.26 V 52.48 H 126.38 C 122.6 52.48 120.06 53.41 118.72 54.99 H 102.75 V 50.35
+          H 106.68 C 108.27 50.35 109.46 50.01 110.62 48.07 L 126.16 31 H 130.91 L 134.84 27.49 H 155.27
+          L 144.97 17.15 L 141.72 20.48 H 135.44 L 142.28 12.93 H 143.49 Z"/>
+      <path id="L" d="M 209.78 5.75 H 230.26 V 8 H 244.18 V 11.49 H 241.51 C 238.11 11.49 236.23 13.39 236.23 18.29 V
+          45.72 H 265.79 C 272.17 45.72 277.73 44.53 277.81 40.45 H 280.32 V 52.29 H 275.23 L 273.1 54.63
+          H 225.68 V 52.49 H 211.43 V 49.97 H 215.59 C 218.83 49.97 219.91 48.79 219.91 46.33 V 11.97 C
+          219.91 8.91 218.81 8.05 215.58 8.05 H 209.78 Z"/>
+      <path id="ring" d="M 285.45 25.77 H 292.55 C 296.21 17.1 306.61 10.61 318.94 7.36 V 5.34 C 325.89 3.45 332.18 3
+          338.79 3 C 363.96 3 384 11.47 389.64 25.4 C 390.54 27.18 391.52 28.28 393.13 28.28 H 401.23 V
+          31.3 H 393.67 C 391.78 31.3 391.07 31.56 390.17 33.28 C 386.42 47.96 365.73 57.62 339.07 57.62
+          H 333.62 L 333.11 55.69 C 324.79 54.87 317.42 52.83 311.03 49.19 L 313.72 45.89 C 320.2 48.75
+          327.81 50.3 336.58 50.3 C 357.33 50.3 376.36 40.99 376.36 30.49 C 376.36 18.71 360.19 11.14
+          337.84 11.14 C 315.73 11.14 298.98 17.48 296.12 31.32 H 287.5 Z"/>
+      <path id="hub" d="M 337.25 25.65 C 341.17 25.65 344.14 27.2 345.41 28.84 H 351.14 V 31.31 H 345.16 C 344.03 33.42
+          341.12 34.64 337.25 34.64 C 332.49 34.64 328.59 32.62 328.59 30.06 C 328.59 27.55 332.49 25.65
+          337.25 25.65 Z"/>
+      <path id="three" d="M 443.3 5.46 H 480.65 V 8 H 492.22 V 11.22 H 490.42 C 487.17 11.22 485.32 11.8 482.04 14.17 L
+          472.81 23.29 C 490.73 24.34 500.98 30.23 500.98 39.51 C 500.98 50.21 482.83 57.7 461.14 57.7 C
+          451.28 57.7 443.36 56.72 436.57 53.96 L 435.68 52.04 C 428.34 50 422.17 45.58 416.37 40.96 L
+          420.24 37.53 C 430.43 44.5 443.03 49.46 459.7 49.46 C 474.99 49.46 487.67 45.56 487.67 38.63 C
+          487.67 31.47 478.17 27.5 466.51 27.5 H 459.31 V 24.82 C 461.69 24.82 462.38 24.03 464.02 22.22
+          L 472.25 14 H 444.6 C 439.51 14 436.82 15.48 436.88 18.27 H 434.38 V 9.47 H 439.52 Z"/>
+      <g id="registered" opacity=".70" fill="none" stroke="url(#metal)" stroke-width=".37">
+        <circle cx="398" cy="23" r="1.79"/>
+        <path d="M397.4 24.02v-2.07h.7c.45 0 .68.19.68.54s-.26.56-.69.56h-.69m.7 0 .8.97"/>
+      </g>
+    </g>
+    <g id="odst" fill="#637563" fill-rule="evenodd">
+      <path id="odst-o" d="M 306.85 64.65 C 321.63 64.65 329.17 69.8 329.17 81 C 329.17 92.71 321.97 97.69 306.85 97.69 C
+          291.61 97.69 284.44 92.47 284.44 81 C 284.44 69.81 291.69 64.65 306.85 64.65 Z M 306.58 70.04 C
+          298.7 70.04 294.66 73.71 294.66 81.01 C 294.66 88.82 298.71 92.31 306.58 92.31 C 315.24 92.31
+          318.94 88.77 318.94 81.01 C 318.94 73.47 315.06 70.04 306.58 70.04 Z"/>
+      <path id="odst-d" d="M 345.8 65.32 L 367.44 65.68 C 380.81 65.82 387.19 71.79 387.19 81.71 C 387.19 91.76 380.72
+          97.32 368.56 97.3 L 345.36 97.28 Z M 355.03 70.97 L 354.91 91.76 L 365.96 91.85 C 374.4 92.16
+          376.92 88.99 376.92 81.46 C 376.92 73.82 374.41 71.21 366.29 71.06 Z"/>
+      <path id="odst-s" d="M 441.66 66.06 L 441.57 71.54 L 417.26 71.52 C 413.25 71.52 411.08 72.77 411.08 75.55 C 411.08
+          78.19 412.59 79.25 416.76 79.26 L 427.93 79.3 C 439.3 79.35 443.66 81.34 443.66 88.36 C 443.66
+          94.3 439.46 97.64 429.21 97.63 L 402.7 97.62 L 402.75 91.92 L 426.96 92.21 C 432.07 92.27
+          433.77 91.89 433.77 88.48 C 433.77 85.09 432.12 84.79 427.63 84.76 L 416.24 84.68 C 405.39
+          84.60 401.26 82.05 401.32 75.43 C 401.36 68.65 405.99 65.51 416.59 65.66 Z"/>
+      <path id="odst-t" d="M 457.35 66.32 L 496.2 66.38 V 71.75 L 481.66 71.71 L 481.22 98.28 L 471.74 98.18 L 471.86
+          71.76 L 457.46 71.53 Z"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Halo 3: ODST
+Comment=Native 64-bit PC Port of Halo 3: ODST (Xbox 360)
+Exec=halo3-odst-launcher %f
+Icon=halo3-odst
+Categories=Game;ActionGame;Shooter;
+Terminal=false
+StartupWMClass=io.github.summers_aaron.Halo3ODST
+MimeType=application/x-cd-image;
+Actions=Setup;
+
+[Desktop Action Setup]
+Name=Setup & Maintenance
+Exec=halo3-odst-launcher --setup
