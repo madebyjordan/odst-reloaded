@@ -829,16 +829,19 @@ static uint8_t agency_edge_coverage(uint8_t value)
     return 255;
 }
 
-static const s_hd_atlas_glyph *hd_atlas_glyph(s_hd_atlas &atlas, bool sdf, e_port_hd_font_family family, uint32_t pixel_height, uint32_t codepoint)
+// The cache entry for `key`: *found says it already holds the key, otherwise it is a free entry to fill. NULL when
+// the atlas is full.
+static s_hd_atlas_glyph *hd_atlas_entry(s_hd_atlas &atlas, uint32_t key, bool *found)
 {
-    // Both backends accept BMP codepoints and heights up to 192 pixels.
-    const uint32_t key = ((uint32_t)family << 24) | (pixel_height << 16) | codepoint;
     const uint32_t start = (key * 2654435761u) >> 21;
     s_hd_atlas_glyph *entry = NULL;
+    *found = false;
     for (uint32_t i = 0; i < k_hd_atlas_entries; i++) {
         s_hd_atlas_glyph &candidate = atlas.entries[(start + i) % k_hd_atlas_entries];
-        if (candidate.key == key)
-            return candidate.missing ? NULL : &candidate;
+        if (candidate.key == key) {
+            *found = true;
+            return &candidate;
+        }
         if (candidate.key == 0) {
             entry = &candidate;
             break;
@@ -846,8 +849,48 @@ static const s_hd_atlas_glyph *hd_atlas_glyph(s_hd_atlas &atlas, bool sdf, e_por
     }
     if (!entry)
         atlas.full = true;
-    if (atlas.full)
+    return atlas.full ? NULL : entry;
+}
+
+// Packs a width x height tile, which includes its one texel transparent border, and locks the atlas to fill it.
+// Returns the locked texels with *x, *y at the tile's corner; NULL when it does not fit. The caller unlocks.
+static uint32_t *hd_atlas_place(s_hd_atlas &atlas, int width, int height, int *x, int *y, unsigned int *pitch)
+{
+    if (width > k_hd_atlas_width || height > k_hd_atlas_height)
         return NULL;
+    if (atlas.x + width > k_hd_atlas_width) {
+        atlas.x = 0;
+        atlas.y += atlas.row_height;
+        atlas.row_height = 0;
+    }
+    if (atlas.y + height > k_hd_atlas_height) {
+        // Keep cached entries valid until this frame finishes.
+        atlas.full = true;
+        return NULL;
+    }
+    D3DLOCKED_RECT lock = {};
+    atlas.texture->LockRect(0, &lock, NULL, 0);
+    if (!lock.pBits || lock.Pitch < k_hd_atlas_width * (int)sizeof(uint32_t)) {
+        atlas.texture->UnlockRect(0);
+        return NULL;
+    }
+    *x = atlas.x;
+    *y = atlas.y;
+    *pitch = lock.Pitch / sizeof(uint32_t);
+    atlas.x += width;
+    if (height > atlas.row_height)
+        atlas.row_height = height;
+    return static_cast<uint32_t *>(lock.pBits);
+}
+
+static const s_hd_atlas_glyph *hd_atlas_glyph(s_hd_atlas &atlas, bool sdf, e_port_hd_font_family family, uint32_t pixel_height, uint32_t codepoint)
+{
+    // Both backends accept BMP codepoints and heights up to 192 pixels.
+    const uint32_t key = ((uint32_t)family << 24) | (pixel_height << 16) | codepoint;
+    bool found;
+    s_hd_atlas_glyph *entry = hd_atlas_entry(atlas, key, &found);
+    if (!entry || found)
+        return entry && !entry->missing ? entry : NULL;
 
     static uint8_t coverage[4 * k_hd_max_pixel_height * k_hd_max_pixel_height];
     s_port_hd_glyph glyph;
@@ -868,26 +911,11 @@ static const s_hd_atlas_glyph *hd_atlas_glyph(s_hd_atlas &atlas, bool sdf, e_por
     }
     if (glyph.width > 0 && glyph.height > 0) {
         const int width = glyph.width + 2, height = glyph.height + 2;
-        if (width > k_hd_atlas_width || height > k_hd_atlas_height)
+        int tile_x, tile_y;
+        unsigned int pitch;
+        uint32_t *dest = hd_atlas_place(atlas, width, height, &tile_x, &tile_y, &pitch);
+        if (!dest)
             return NULL;
-        if (atlas.x + width > k_hd_atlas_width) {
-            atlas.x = 0;
-            atlas.y += atlas.row_height;
-            atlas.row_height = 0;
-        }
-        if (atlas.y + height > k_hd_atlas_height) {
-            // Keep cached entries valid until this frame finishes.
-            atlas.full = true;
-            return NULL;
-        }
-        D3DLOCKED_RECT lock = {};
-        atlas.texture->LockRect(0, &lock, NULL, 0);
-        if (!lock.pBits || lock.Pitch < k_hd_atlas_width * (int)sizeof(uint32_t)) {
-            atlas.texture->UnlockRect(0);
-            return NULL;
-        }
-        uint32_t *dest = static_cast<uint32_t *>(lock.pBits);
-        const unsigned int pitch = lock.Pitch / sizeof(*dest);
         const unsigned int inset = MIN(168u, (pixel_height * 256u + 34u) / 68u);
         s_glyph_ink_sum ink = {};
         for (int y = 0; y < height; y++)
@@ -904,20 +932,115 @@ static const s_hd_atlas_glyph *hd_atlas_glyph(s_hd_atlas &atlas, bool sdf, e_por
                         ink.add(alpha, x - 1);
                     }
                 }
-                dest[XGAddress2DTiledOffset(atlas.x + x, atlas.y + y, pitch, sizeof(*dest))] =
+                dest[XGAddress2DTiledOffset(tile_x + x, tile_y + y, pitch, sizeof(*dest))] =
                     (alpha << 24) | 0x00ffffffu;
             }
         atlas.texture->UnlockRect(0);
         entry->ink_center_x = ink.center_x();
-        entry->x = atlas.x + 1;
-        entry->y = atlas.y + 1;
-        atlas.x += width;
-        if (height > atlas.row_height)
-            atlas.row_height = height;
+        entry->x = tile_x + 1;
+        entry->y = tile_y + 1;
     }
     entry->key = key;
     entry->glyph = glyph;
     entry->advance = advance;
+    return entry;
+}
+
+// A keyboard and mouse prompt (keycap.h) at an exact pixel size: port/tools/generate_keycap.py's design drawn at the
+// screen's resolution, a tan frame over a faint tan fill with the key's name in capitals in Conduit.
+const int k_keycap_max_width = 1023;
+const float k_keycap_color[3] = { 0xd9 / 255.0f, 0xc5 / 255.0f, 0x90 / 255.0f };
+const float k_keycap_cap_height = 0.5f;    // of the key's height (14 of 28)
+const float k_keycap_frame = 0.025f;       // of the key's height, at least a pixel
+const float k_keycap_fill_opacity = 0.27f; // shows as about 20% once blended
+const float k_conduit_cap_height = 0.849f; // of an em (halo3.otf's OS/2 cap height)
+// The HD atlas is read in linear light: a texel's color and coverage show at about x^(1/1.75). Raising them by it first
+// shows the design's own color and opacity. The retail glyph cache that draws the baked strikes shows them as they are.
+const float k_keycap_linear = 1.75f;
+
+static unsigned int keycap_legend_character(char c)
+{
+    return (unsigned char)(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
+}
+
+static const s_hd_atlas_glyph *hd_atlas_keycap(s_hd_atlas &atlas, unsigned int character, int width, int height)
+{
+    const char *label = port_keycap_label(character);
+    if (!label || width <= 0 || width > k_keycap_max_width || height <= 0 || height > k_hd_max_pixel_height)
+        return NULL;
+    // Glyph keys keep their family, below 16, in the top byte. Every color of a key looks the same.
+    const uint32_t key = 0xf0000000u | ((uint32_t)height << 20) | ((uint32_t)width << 10) |
+        ((character - k_keycap_first) % k_keycap_stride);
+    bool found;
+    s_hd_atlas_glyph *entry = hd_atlas_entry(atlas, key, &found);
+    if (!entry || found)
+        return entry;
+
+    // The legend's coverage, its cap height centered on the key.
+    static uint8_t legend[k_keycap_max_width * k_hd_max_pixel_height];
+    static uint8_t coverage[4 * k_hd_max_pixel_height * k_hd_max_pixel_height];
+    memset(legend, 0, (size_t)width * height);
+    const float cap = height * k_keycap_cap_height;
+    const uint32_t ppem = (uint32_t)(cap / k_conduit_cap_height + 0.5f);
+    int pen = 0, left = width, right = 0;
+    for (const char *c = label; *c; c++) {
+        s_port_hd_glyph glyph;
+        if (!port_hd_font_glyph(PORT_HD_FONT_CONDUIT, ppem, keycap_legend_character(*c), &glyph, coverage, sizeof(coverage)))
+            continue;
+        if (glyph.width > 0 && glyph.height > 0) {
+            left = MIN(left, pen + glyph.bearing_x);
+            right = MAX(right, pen + glyph.bearing_x + glyph.width);
+        }
+        pen += glyph.advance_x;
+    }
+    const int origin = (width - (right - left)) / 2 - left;
+    const int baseline = (int)((height + cap) * 0.5f + 0.5f);
+    pen = 0;
+    for (const char *c = label; *c && left < right; c++) {
+        s_port_hd_glyph glyph;
+        if (!port_hd_font_glyph(PORT_HD_FONT_CONDUIT, ppem, keycap_legend_character(*c), &glyph, coverage, sizeof(coverage)))
+            continue;
+        for (int y = 0; y < glyph.height; y++) {
+            const int ty = baseline - glyph.bearing_y + y;
+            for (int x = 0; x < glyph.width && ty >= 0 && ty < height; x++) {
+                const int tx = origin + pen + glyph.bearing_x + x;
+                if (tx >= 0 && tx < width)
+                    legend[ty * width + tx] = MAX(legend[ty * width + tx], coverage[y * glyph.width + x]);
+            }
+        }
+        pen += glyph.advance_x;
+    }
+
+    int tile_x, tile_y;
+    unsigned int pitch;
+    uint32_t *dest = hd_atlas_place(atlas, width + 2, height + 2, &tile_x, &tile_y, &pitch);
+    if (!dest)
+        return NULL;
+    const float frame = MAX(1.0f, height * k_keycap_frame);
+    const uint32_t color = (uint32_t)(powf(k_keycap_color[0], k_keycap_linear) * 255.0f + 0.5f) << 16 |
+        (uint32_t)(powf(k_keycap_color[1], k_keycap_linear) * 255.0f + 0.5f) << 8 |
+        (uint32_t)(powf(k_keycap_color[2], k_keycap_linear) * 255.0f + 0.5f);
+    for (int y = 0; y < height + 2; y++)
+        for (int x = 0; x < width + 2; x++) {
+            float alpha = 0.0f;
+            if (x > 0 && x <= width && y > 0 && y <= height) {
+                // The share of the texel inside the frame, then the frame over the fill under the legend.
+                const float fill_x = MIN(x - frame, width - frame - (x - 1));
+                const float fill_y = MIN(y - frame, height - frame - (y - 1));
+                const float fill = clamp(fill_x, 0.0f, 1.0f) * clamp(fill_y, 0.0f, 1.0f);
+                const float ink = legend[(y - 1) * width + x - 1] / 255.0f;
+                alpha = powf(ink + (1.0f - ink) * (1.0f - fill + fill * k_keycap_fill_opacity), k_keycap_linear);
+            }
+            // The transparent border keeps the key's color, so filtering never darkens its edge.
+            dest[XGAddress2DTiledOffset(tile_x + x, tile_y + y, pitch, sizeof(*dest))] =
+                ((uint32_t)(alpha * 255.0f + 0.5f) << 24) | color;
+        }
+    atlas.texture->UnlockRect(0);
+    entry->key = key;
+    entry->x = tile_x + 1;
+    entry->y = tile_y + 1;
+    entry->glyph.width = width;
+    entry->glyph.height = height;
     return entry;
 }
 
@@ -2418,6 +2541,20 @@ D3DTexture *port_ui_hd_text_glyph(e_port_hd_font_family family, int strike_size,
     out_glyph->height = entry->glyph.height;
     out_glyph->bearing_y = entry->glyph.bearing_y;
     out_glyph->ink_center_x = entry->ink_center_x;
+    uv->x0 = (float)entry->x / k_hd_atlas_width;
+    uv->x1 = (float)(entry->x + entry->glyph.width) / k_hd_atlas_width;
+    uv->y0 = (float)entry->y / k_hd_atlas_height;
+    uv->y1 = (float)(entry->y + entry->glyph.height) / k_hd_atlas_height;
+    return g_hd_atlas.texture;
+}
+
+D3DTexture *port_ui_hd_keycap_glyph(unsigned int character, unsigned int width, unsigned int height, real_rectangle2d *uv)
+{
+    if (!g_hd_atlas.texture)
+        return NULL;
+    const s_hd_atlas_glyph *entry = hd_atlas_keycap(g_hd_atlas, character, (int)width, (int)height);
+    if (!entry)
+        return NULL;
     uv->x0 = (float)entry->x / k_hd_atlas_width;
     uv->x1 = (float)(entry->x + entry->glyph.width) / k_hd_atlas_width;
     uv->y0 = (float)entry->y / k_hd_atlas_height;

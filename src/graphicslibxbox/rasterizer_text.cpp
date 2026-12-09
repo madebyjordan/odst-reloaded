@@ -70,6 +70,7 @@
 #include "text/draw_string.h"
 #include "text/font_package_types.h"
 #include "../../port/probe/extra/hd_text_atlas.h"
+#include "../../port/sdk/input/keycap.h"
 #endif
 
 // @address 0x10b0 k_font_cache_vtable
@@ -1084,6 +1085,7 @@ struct s_rasterizer_text_hd_slot
     int strike_size;
     short width, height, top;
     float ink_center_x;
+    unsigned short keycap; // a keyboard and mouse prompt (keycap.h), drawn whole at the screen's resolution
 };
 
 static s_rasterizer_text_hd_slot g_hd_glyph_slots[512];
@@ -1163,31 +1165,51 @@ D3DTexture *port_hd_place_glyph(int slot, float screen_scale, real_rectangle2d *
 {
     const s_rasterizer_text_hd_slot &retail = g_hd_glyph_slots[slot];
     const s_hardware_character &tile = g_rasterizer_text_glyph_cache.entries[slot];
-    if (!retail.strike_size || retail.ink_center_x == 0 || screen_scale <= 0)
+    if (!retail.strike_size || (retail.ink_center_x == 0 && !retail.keycap) || screen_scale <= 0)
         return NULL;
     const float texel_width = retail_texels->x1 - retail_texels->x0;
     const float texel_height = retail_texels->y1 - retail_texels->y0;
     if (texel_width <= 0 || texel_height <= 0)
         return NULL;
-    const float px = retail.strike_size * screen_scale;
-    const unsigned int height = px >= 192.0f ? 192 : (unsigned int)(px + 0.5f);
-    s_port_ui_hd_glyph hd;
-    D3DTexture *texture = port_ui_hd_text_glyph(retail.family, retail.strike_size, height, tile.key & 0xffff, &hd, uv);
-    if (!texture || hd.ink_center_x == 0)
-        return NULL;
-
     const float sx = (position->x1 - position->x0) / texel_width;
     const float sy = (position->y1 - position->y0) / texel_height;
-    // A strike has one scale for every outline. Bitmap antialiasing widens narrow stems.
-    const float strike_texels_per_pixel = (float)retail.strike_size / height;
-    const float dx = sx * strike_texels_per_pixel;
-    const float dy = sy * strike_texels_per_pixel;
-    const float x = position->x0 + (tile.x - retail_texels->x0 + retail.ink_center_x) * sx - hd.ink_center_x * dx;
-    // The sharpened Conduit atlas has its half-coverage baseline slightly above retail.
-    const float baseline_offset = retail.family == PORT_HD_FONT_CONDUIT ? 0.0625f : 0.0f;
-    const float baseline_y = position->y0 + (tile.y - retail_texels->y0 + retail.top + baseline_offset) * sy;
-    const float y = baseline_y - hd.bearing_y * dy;
-    const float w = hd.width * dx, h = hd.height * dy;
+    float x, y, w, h;
+    D3DTexture *texture;
+    if (retail.keycap)
+    {
+        // The whole key at the pixel size of its baked tile on screen, drawn over that tile.
+        const float px = retail.height * screen_scale;
+        const unsigned int height = px >= 192.0f ? 192 : (unsigned int)(px + 0.5f);
+        const unsigned int width = (unsigned int)(retail.width * (float)height / retail.height + 0.5f);
+        texture = port_ui_hd_keycap_glyph(retail.keycap, width, height, uv);
+        if (!texture)
+            return NULL;
+        x = position->x0 + (tile.x - retail_texels->x0) * sx;
+        y = position->y0 + (tile.y - retail_texels->y0) * sy;
+        w = retail.width * sx;
+        h = retail.height * sy;
+    }
+    else
+    {
+        const float px = retail.strike_size * screen_scale;
+        const unsigned int height = px >= 192.0f ? 192 : (unsigned int)(px + 0.5f);
+        s_port_ui_hd_glyph hd;
+        texture = port_ui_hd_text_glyph(retail.family, retail.strike_size, height, tile.key & 0xffff, &hd, uv);
+        if (!texture || hd.ink_center_x == 0)
+            return NULL;
+
+        // A strike has one scale for every outline. Bitmap antialiasing widens narrow stems.
+        const float strike_texels_per_pixel = (float)retail.strike_size / height;
+        const float dx = sx * strike_texels_per_pixel;
+        const float dy = sy * strike_texels_per_pixel;
+        x = position->x0 + (tile.x - retail_texels->x0 + retail.ink_center_x) * sx - hd.ink_center_x * dx;
+        // The sharpened Conduit atlas has its half-coverage baseline slightly above retail.
+        const float baseline_offset = retail.family == PORT_HD_FONT_CONDUIT ? 0.0625f : 0.0f;
+        const float baseline_y = position->y0 + (tile.y - retail_texels->y0 + retail.top + baseline_offset) * sy;
+        y = baseline_y - hd.bearing_y * dy;
+        w = hd.width * dx;
+        h = hd.height * dy;
+    }
     real_rectangle2d clipped;
     set_rectangle2d_corners(&clipped, MAX(position->x0, x), MIN(position->x1, x + w),
         MAX(position->y0, y), MIN(position->y1, y + h));
@@ -1270,6 +1292,7 @@ extern "C" long rasterizer_text_allocate_and_upload_glyph(
 #if !defined(_XBOX) || defined(__clang__)
     s_rasterizer_text_hd_slot &hd_slot = g_hd_glyph_slots[hardware_character_index];
     hd_slot.strike_size = 0;
+    hd_slot.keycap = 0;
     hd_slot.width = font_character->width;
     hd_slot.height = font_character->height;
     hd_slot.top = font_character->top;
@@ -1298,6 +1321,11 @@ extern "C" long rasterizer_text_allocate_and_upload_glyph(
             hd_slot.strike_size = rasterizer_text_hd_strike(header, &hd_slot.family);
             if (hd_slot.strike_size)
                 hd_slot.ink_center_x = port_ui_retail_glyph_center_x(pixels, font_character->width, font_character->height);
+        }
+        else if (port_keycap_label(codepoint) && font_character->width > 0 && font_character->height > 0)
+        {
+            hd_slot.strike_size = font_character->height;
+            hd_slot.keycap = (unsigned short)codepoint;
         }
 #endif
         c_rasterizer_texture_ref texture_ref(-1);
@@ -1372,7 +1400,9 @@ bool c_rasterizer_draw_string::render_glyphs_with_color_and_offset(c_font_cache 
         float cosine_rotation = m_cosine;
         real_vector2d render_scale = rasterizer_text_get_aspect_ratio_scaling();
 #if !defined(_XBOX) || defined(__clang__)
-        const bool hd_enabled = port_ui_hd_text_enabled() && port_ui_hd_text_prepare_atlas();
+        // Keyboard and mouse prompts follow the HD Assets setting even where the Guide draws its text another way.
+        const bool hd_text = port_ui_hd_text_enabled();
+        const bool hd_enabled = (hd_text || port_menu_hd_text_enabled()) && port_ui_hd_text_prepare_atlas();
 #endif
         rectangle2d bounds;
         if (c_player_view::get_current())
@@ -1423,7 +1453,8 @@ bool c_rasterizer_draw_string::render_glyphs_with_color_and_offset(c_font_cache 
                 real_rectangle2d position, texels;
                 set_rectangle2d_corners(&position, left, corners[1].x, top, corners[2].y);
                 set_rectangle2d_corners(&texels, u_base, u_base + width, v_base, v_base + height);
-                hd_texture = port_hd_place_glyph(hardware_index, scale * render_scale.j, &position, &texels, &hd_uv);
+                if (hd_text || g_hd_glyph_slots[hardware_index].keycap)
+                    hd_texture = port_hd_place_glyph(hardware_index, scale * render_scale.j, &position, &texels, &hd_uv);
                 if (hd_texture)
                 {
                     corners[0].x = corners[3].x = position.x0;

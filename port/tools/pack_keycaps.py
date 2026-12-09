@@ -11,7 +11,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from PIL import Image
-from generate_keycap import PALETTES, keycap
+from generate_keycap import HEIGHT, keycap
 
 # Compact labels from keyboard_mouse.c, plus the unbound-to-a-button mouse-look prompt.
 LABELS = (*string.ascii_uppercase, *string.digits, *(f'F{i}' for i in range(1, 13)),
@@ -19,8 +19,6 @@ LABELS = (*string.ascii_uppercase, *string.digits, *(f'F{i}' for i in range(1, 1
           *'Caps Home End Ins Del PgUp PgDn LMB RMB MMB M4 M5 WheelUp WheelDn Wheel Mouse'.split(),
           *"`-=[]\\;',./")
 HEIGHTS = (14, 18, 21, 24, 30, 42)
-# Order is shared with e_port_keycap_color.
-COLORS = ('silver', 'green', 'red', 'blue', 'gold')
 
 
 def packed_pixels(image):
@@ -46,21 +44,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output_dir', type=Path)
     output = parser.parse_args().output_dir
-    assets = {label: keycap(label, 'silver') for label in LABELS}
+    assets = {label: keycap(label) for label in LABELS}
     labels = sorted(assets)
     assert len(labels) <= 128
-    # Render all variants at 3x once, then downsample each strike with premultiplied alpha.
-    tile = max(int(ET.fromstring(svg).get('width')) for svg in assets.values())
+    # Render every key at 3x once, then downsample each strike with premultiplied alpha. Every action shares one
+    # style, so e_port_keycap_color no longer selects a record.
     row = []
     for i, label in enumerate(labels):
-        for c, color in enumerate(COLORS):
-            svg = assets[label]
-            for before, after in zip(PALETTES['silver'], PALETTES[color]):
-                svg = svg.replace(before, after)
-            svg = svg.replace('id="rim"', f'id="r{i}_{c}"').replace('#rim)', f'#r{i}_{c})')
-            svg = svg.replace('id="face"', f'id="f{i}_{c}"').replace('#face)', f'#f{i}_{c})')
-            row.append(f'<g transform="translate({tile*c} {28*i})">{svg}</g>')
-    width, height = tile*len(COLORS), 28*len(labels)
+        row.append(f'<g transform="translate(0 {HEIGHT*i})">{assets[label]}</g>')
+    width, height = max(int(ET.fromstring(svg).get('width')) for svg in assets.values()), HEIGHT*len(labels)
     sheet = f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">' + ''.join(row) + '</svg>'
     with tempfile.TemporaryDirectory() as tmp:
         src, png = Path(tmp)/'sheet.svg', Path(tmp)/'sheet.png'
@@ -72,11 +64,11 @@ def main():
     header += bytes(-len(header) % 4)
     records = bytearray()
     offsets = []
-    start = len(header) + 4*len(HEIGHTS)*len(COLORS)*len(labels)
-    for h, c, (i, label) in itertools.product(HEIGHTS, range(len(COLORS)), enumerate(labels)):
+    start = len(header) + 4*len(HEIGHTS)*len(labels)
+    for h, (i, label) in itertools.product(HEIGHTS, enumerate(labels)):
         w = int(ET.fromstring(assets[label]).get('width'))
-        x, y = 3*tile*c, 84*i
-        glyph = master.crop((x,y,x+3*w,y+84)).resize((round(w*h/28),h), getattr(Image, 'Resampling', Image).LANCZOS)
+        y = 3*HEIGHT*i
+        glyph = master.crop((0,y,3*w,y+3*HEIGHT)).resize((round(w*h/HEIGHT),h), getattr(Image, 'Resampling', Image).LANCZOS)
         pixels = packed_pixels(glyph)
         offsets.append(start + len(records))
         records.extend(struct.pack('<hH4h', glyph.width+1, len(pixels), glyph.width, h, 0, round(h*.81)))
