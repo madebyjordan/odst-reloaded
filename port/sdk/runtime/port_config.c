@@ -57,6 +57,10 @@ static const char *const k_anisotropies[] = { "0", "4", "8", "16", 0 };
 static const char *const k_antialiasings[] = { "off", "fxaa", "smaa", 0 };
 static const char *const k_shadow_resolutions[] = { "512", "1024", "2048", 0 };
 static const char *const k_kbm_presets[] = { "modern", "classic", 0 }; // port_kbm_preset's order
+static const char *const k_controller_aimings[] = { "original", "modern", 0 };
+static const char *const k_crosshair_positions[] = { "lowered", "centered", 0 };
+#define CONFIG_TEXT_OF_(n) #n
+#define CONFIG_TEXT_OF(n) CONFIG_TEXT_OF_(n)
 
 typedef struct {
     int section;
@@ -98,6 +102,12 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
       "split-screen graphics quality: 0 (original console reductions) or 1 (full single-player quality)" },
     { k_section_display, "splitscreen_symmetric_hud", "ODST_SPLITSCREEN_SYMMETRIC_HUD", k_kind_flag, 1, 0, 0, 0, "1",
       "split-screen HUD margins: 0 (retail TV overscan) or 1 (symmetric margins in each player's view)" },
+    { k_section_display, "field_of_view", "ODST_FOV", k_kind_number, 1, PORT_FIELD_OF_VIEW_ORIGINAL,
+      PORT_FIELD_OF_VIEW_MAX, 0, CONFIG_TEXT_OF(PORT_FIELD_OF_VIEW_ORIGINAL),
+      "the player's field of view in degrees: " CONFIG_TEXT_OF(PORT_FIELD_OF_VIEW_ORIGINAL)
+      " (ODST's own) to 20 wider; the weapon in hand widens with it" },
+    { k_section_display, "crosshair_position", "ODST_CROSSHAIR_POSITION", k_kind_choice, 1, 0, 0,
+      k_crosshair_positions, "lowered", "first-person crosshair position: lowered (ODST's own) or centered" },
     { k_section_audio, "backend", "ODST_AUDIO_BACKEND", k_kind_text, 0, 0, 0, 0, "auto",
       "auto (the system's sound), null (no sound), pulse, alsa or pipe (Linux), wasapi or winmm (Windows)" },
     { k_section_audio, "microphone", "ODST_MIC_DEVICE", k_kind_text, 1, 0, 0, 0, "off",
@@ -143,6 +153,10 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
       "right mouse button, zoom on the middle one); a binding left out below takes this preset's" },
     { k_section_input, "controller_rumble", "ODST_CONTROLLER_RUMBLE", k_kind_flag, 1, 0, 0, 0, "1",
       "1: enable controller rumble; 0: disable controller rumble for all controllers" },
+    { k_section_input, "controller_aiming", "ODST_CONTROLLER_AIMING", k_kind_choice, 1, 0, 0, k_controller_aimings,
+      "original",
+      "how a controller's look stick turns the view: original (ODST's own) or modern (a small round\n"
+      "dead zone, even diagonals, turn acceleration only with the stick pushed right over)" },
 #define CONFIG_BINDING_ROW(id, key, label, modern, classic) \
     { k_section_bindings, key, "", k_kind_binding, 1, 0, 0, 0, modern, "" },
     PORT_KBM_ACTIONS(CONFIG_BINDING_ROW)
@@ -161,7 +175,9 @@ static int exported(int setting)
            setting != PORT_SETTING_DRAW_DISTANCE && setting != PORT_SETTING_ANISOTROPY &&
            setting != PORT_SETTING_ANTIALIASING && setting != PORT_SETTING_SHADOW_RES &&
            setting != PORT_SETTING_SPLITSCREEN_QUALITY &&
-           setting != PORT_SETTING_SPLITSCREEN_SYMMETRIC_HUD && setting != PORT_SETTING_MIC_DEVICE && setting != PORT_SETTING_COOP_4P;
+           setting != PORT_SETTING_SPLITSCREEN_SYMMETRIC_HUD && setting != PORT_SETTING_FIELD_OF_VIEW &&
+           setting != PORT_SETTING_CROSSHAIR_POSITION && setting != PORT_SETTING_MIC_DEVICE &&
+           setting != PORT_SETTING_COOP_4P;
 }
 
 static const char k_file_comment[] =
@@ -215,7 +231,11 @@ static struct {
     int invert_mouse_y;
     int crouch_hold;
     int controller_rumble;
+    unsigned long field_of_view; // degrees
+    int centered_crosshair;
+    int controller_aiming;
 } g_config_cache;
+static unsigned long field_of_view_of(const char *value);
 
 static volatile char g_save_busy; // one port_config_save at a time (g_file, g_text)
 static char g_file[CONFIG_FILE_MAX];
@@ -1280,6 +1300,12 @@ void port_config_init(void)
         v = g_config.locked[PORT_SETTING_CONTROLLER_RUMBLE] ? g_config.launch[PORT_SETTING_CONTROLLER_RUMBLE] : g_config.value[PORT_SETTING_CONTROLLER_RUMBLE];
         on = flag_of(v, length_of(v));
         __atomic_store_n(&g_config_cache.controller_rumble, on >= 0 ? on : 1, __ATOMIC_RELAXED);
+        v = g_config.locked[PORT_SETTING_FIELD_OF_VIEW] ? g_config.launch[PORT_SETTING_FIELD_OF_VIEW] : g_config.value[PORT_SETTING_FIELD_OF_VIEW];
+        __atomic_store_n(&g_config_cache.field_of_view, field_of_view_of(v), __ATOMIC_RELAXED);
+        v = g_config.locked[PORT_SETTING_CROSSHAIR_POSITION] ? g_config.launch[PORT_SETTING_CROSSHAIR_POSITION] : g_config.value[PORT_SETTING_CROSSHAIR_POSITION];
+        __atomic_store_n(&g_config_cache.centered_crosshair, same(v, "centered") ? 1 : 0, __ATOMIC_RELAXED);
+        v = g_config.locked[PORT_SETTING_CONTROLLER_AIMING] ? g_config.launch[PORT_SETTING_CONTROLLER_AIMING] : g_config.value[PORT_SETTING_CONTROLLER_AIMING];
+        __atomic_store_n(&g_config_cache.controller_aiming, same(v, "modern") ? 1 : 0, __ATOMIC_RELAXED);
     }
     __atomic_store_n(&g_config.initialized, 1, __ATOMIC_RELEASE);
     // 6. the log
@@ -1429,6 +1455,15 @@ int port_config_set(int setting, const char *value)
             case PORT_SETTING_CONTROLLER_RUMBLE:
                 on = flag_of(v, length_of(v));
                 __atomic_store_n(&g_config_cache.controller_rumble, on >= 0 ? on : 1, __ATOMIC_RELAXED);
+                break;
+            case PORT_SETTING_FIELD_OF_VIEW:
+                __atomic_store_n(&g_config_cache.field_of_view, field_of_view_of(v), __ATOMIC_RELAXED);
+                break;
+            case PORT_SETTING_CROSSHAIR_POSITION:
+                __atomic_store_n(&g_config_cache.centered_crosshair, same(v, "centered") ? 1 : 0, __ATOMIC_RELAXED);
+                break;
+            case PORT_SETTING_CONTROLLER_AIMING:
+                __atomic_store_n(&g_config_cache.controller_aiming, same(v, "modern") ? 1 : 0, __ATOMIC_RELAXED);
                 break;
             default:
                 break;
@@ -1610,6 +1645,45 @@ PORT_MS_ABI int port_config_splitscreen_symmetric_hud(void)
     return flag_now(PORT_SETTING_SPLITSCREEN_SYMMETRIC_HUD, 1);
 }
 
+// A field_of_view value in degrees; ODST's own for anything that is not a whole number in the setting's range.
+static unsigned long field_of_view_of(const char *value)
+{
+    unsigned long degrees = 0;
+    unsigned long i = 0;
+    for (; value[i] >= '0' && value[i] <= '9' && degrees <= PORT_FIELD_OF_VIEW_MAX; i++)
+        degrees = degrees * 10 + (unsigned long)(value[i] - '0');
+    if (i == 0 || value[i] != 0 || degrees < PORT_FIELD_OF_VIEW_ORIGINAL || degrees > PORT_FIELD_OF_VIEW_MAX)
+        return PORT_FIELD_OF_VIEW_ORIGINAL;
+    return degrees;
+}
+
+PORT_MS_ABI float port_config_field_of_view(void)
+{
+    if (__builtin_expect(__atomic_load_n(&g_config.initialized, __ATOMIC_ACQUIRE), 1))
+        return (float)__atomic_load_n(&g_config_cache.field_of_view, __ATOMIC_RELAXED);
+    char value[PORT_CONFIG_VALUE];
+    config_lock();
+    current(PORT_SETTING_FIELD_OF_VIEW, value);
+    config_unlock();
+    return (float)field_of_view_of(value);
+}
+
+PORT_MS_ABI float port_config_field_of_view_scale(void)
+{
+    return port_config_field_of_view() / (float)PORT_FIELD_OF_VIEW_ORIGINAL;
+}
+
+PORT_MS_ABI int port_config_centered_crosshair(void)
+{
+    if (__builtin_expect(__atomic_load_n(&g_config.initialized, __ATOMIC_ACQUIRE), 1))
+        return __atomic_load_n(&g_config_cache.centered_crosshair, __ATOMIC_RELAXED);
+    char value[PORT_CONFIG_VALUE];
+    config_lock();
+    current(PORT_SETTING_CROSSHAIR_POSITION, value);
+    config_unlock();
+    return same(value, "centered") ? 1 : 0;
+}
+
 PORT_MS_ABI int port_config_coop_4p(void)
 {
     if (__builtin_expect(__atomic_load_n(&g_config.initialized, __ATOMIC_ACQUIRE), 1))
@@ -1665,6 +1739,16 @@ int port_config_controller_rumble(void)
     if (__builtin_expect(__atomic_load_n(&g_config.initialized, __ATOMIC_ACQUIRE), 1))
         return __atomic_load_n(&g_config_cache.controller_rumble, __ATOMIC_RELAXED);
     return flag_now(PORT_SETTING_CONTROLLER_RUMBLE, 1);
+}
+int port_config_controller_aiming(void)
+{
+    if (__builtin_expect(__atomic_load_n(&g_config.initialized, __ATOMIC_ACQUIRE), 1))
+        return __atomic_load_n(&g_config_cache.controller_aiming, __ATOMIC_RELAXED);
+    char value[PORT_CONFIG_VALUE];
+    config_lock();
+    current(PORT_SETTING_CONTROLLER_AIMING, value);
+    config_unlock();
+    return same(value, "modern") ? 1 : 0;
 }
 
 static float decimal_now(int setting, unsigned long fallback)

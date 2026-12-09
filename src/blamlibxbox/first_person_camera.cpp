@@ -38,6 +38,8 @@
 #include "game/player_control_constants.h"
 #include "game/player_interaction.h"
 #include "items/weapon_definitions.h"
+#include "camera/camera_field_of_view_setting.h"
+#include "camera/camera_crosshair_setting.h"
 // @address 0x9a590 ?first_person_camera_deterministic@@YAXJPATreal_point3d@@PATreal_vector3d@@@Z
 // @address 0x761454 ?g_observer_default_field_of_view@@3MA
 
@@ -238,7 +240,9 @@ void c_first_person_camera::update(long user_index, float elapsed_time, s_observ
             if (weapon && weapon->definition_index != -1) {
                 const weapon_definition *weapon_def = TAG_GET('weap', weapon_definition, weapon->definition_index);
                 if (weapon_def && !(weapon_def->secondary_flags & (1 << 3)))
-                    set_real_vector2d(&command->focus_offset, 1.0f, global_game_globals->player_control[0].crosshair_location.y);
+                    // PC: the Crosshair Position setting (camera/camera_crosshair_setting.h); focus_offset.i stays 1.0.
+                    set_real_vector2d(&command->focus_offset, 1.0f,
+                        camera_crosshair_setting_vertical_offset(global_game_globals->player_control[0].crosshair_location.y));
             }
         }
         long object_index = m_target;
@@ -248,6 +252,8 @@ void c_first_person_camera::update(long user_index, float elapsed_time, s_observ
         command->field_of_view = first_person_camera_zoom_scaled_distance(
             object_index, definition->camera_field_of_view, zoom_level);
         command->field_of_view *= chud_get_cinematic_fov_scale();
+        // PC: the Field of View setting (camera/camera_field_of_view_setting.h); a change eases in like a zoom does.
+        command->field_of_view *= camera_field_of_view_setting_scale();
         command->field_of_view = PIN(command->field_of_view, g_first_person_camera_fov_min, g_first_person_camera_fov_max);
         if (m_field_of_view != command->field_of_view) {
             unit = first_person_camera_unit_get_absolute(object_index);

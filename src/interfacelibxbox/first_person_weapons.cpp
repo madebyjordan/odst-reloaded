@@ -109,6 +109,7 @@ __declspec(thread) void *g_first_person_weapon_orientation_data;
 #include "game/player_information_definition.h"
 #include "objects/object_header.h"
 #include "objects/object_node_matrices_inline.h"
+#include "camera/camera_crosshair_setting.h"
 
 struct first_person_weapon_attachment
 {
@@ -1743,6 +1744,8 @@ static __forceinline void first_person_weapons_compute_view_offset_matrix(long u
     float pitch = atan(tangent * observer->view_offset.vertical);
     matrix3x3_rotation_from_angles(&view_matrix->rotation, -yaw, -pitch, 0.0f);
     view_matrix->position = *global_origin3d;
+    // PC: drop the weapon a little when Crosshair Position is Centered (camera/camera_crosshair_setting.h).
+    view_matrix->position.z = camera_crosshair_setting_viewmodel_z_offset();
     view_matrix->scale = 1.0f;
 }
 static __forceinline long first_person_weapons_get_rounds_total(long weapon_index, short magazine_index)

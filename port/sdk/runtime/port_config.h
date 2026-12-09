@@ -52,6 +52,8 @@ enum port_setting {
     PORT_SETTING_SHADOW_RES,    // [display] shadow_resolution ODST_SHADOW_RES  512 | 1024 | 2048
     PORT_SETTING_SPLITSCREEN_QUALITY, // [display] splitscreen_quality ODST_SPLITSCREEN_QUALITY 0 | 1            (live)
     PORT_SETTING_SPLITSCREEN_SYMMETRIC_HUD, // [display] splitscreen_symmetric_hud ODST_SPLITSCREEN_SYMMETRIC_HUD (live)
+    PORT_SETTING_FIELD_OF_VIEW, // [display] field_of_view  ODST_FOV            ODST's own .. +20 degrees      (live)
+    PORT_SETTING_CROSSHAIR_POSITION, // [display] crosshair_position ODST_CROSSHAIR_POSITION lowered | centered   (live)
     PORT_SETTING_AUDIO_BACKEND, // [audio]   backend        ODST_AUDIO_BACKEND  auto | null | pulse | alsa | pipe | wasapi | winmm
     PORT_SETTING_MIC_DEVICE,    // [audio]   microphone     ODST_MIC_DEVICE     off | default | <device id>      (live)
     PORT_SETTING_LAN,           // [network] lan            ODST_LAN            1 | 0
@@ -72,6 +74,7 @@ enum port_setting {
     PORT_SETTING_CROUCH_HOLD,   // [input]   crouch_hold    ODST_CROUCH_HOLD    1 (hold) | 0 (toggle)            (live)
     PORT_SETTING_KBM_PRESET,    // [input]   kbm_preset     ODST_KBM_PRESET     modern | classic                 (live)
     PORT_SETTING_CONTROLLER_RUMBLE, // [input] controller_rumble ODST_CONTROLLER_RUMBLE 1 | 0                    (live)
+    PORT_SETTING_CONTROLLER_AIMING, // [input] controller_aiming ODST_CONTROLLER_AIMING original | modern          (live)
     // [bindings] <action> = <inputs>: one per keyboard and mouse action (kbm_bindings.h's PORT_KBM_ACTIONS, in its
     // order: PORT_SETTING_BINDING_FIRST + port_kbm_action), "space", "1, wheel", "none"; no variable (live)
     PORT_SETTING_BINDING_FIRST,
@@ -139,6 +142,12 @@ PORT_MS_ABI unsigned int port_config_antialiasing(void); // 0 off, 1 fxaa, 2 sma
 PORT_MS_ABI unsigned int port_config_shadow_resolution(void); // 512 original, 1024 high, 2048 ultra (restart)
 PORT_MS_ABI int port_config_splitscreen_full_quality(void); // 0 original console reductions, 1 full quality
 PORT_MS_ABI int port_config_splitscreen_symmetric_hud(void); // 0 retail TV overscan, 1 symmetric per viewport
+// The Field of View setting's range, in degrees across a 4:3 frame: ODST's own player view, and 20 wider.
+#define PORT_FIELD_OF_VIEW_ORIGINAL 80
+#define PORT_FIELD_OF_VIEW_MAX (PORT_FIELD_OF_VIEW_ORIGINAL + 20)
+PORT_MS_ABI float port_config_field_of_view(void); // the player's view in degrees: ODST's own .. PORT_FIELD_OF_VIEW_MAX
+PORT_MS_ABI float port_config_field_of_view_scale(void); // the factor on the player's view: 1 at ODST's own
+PORT_MS_ABI int port_config_centered_crosshair(void); // 0 lowered (ODST's own), 1 centered
 PORT_MS_ABI int port_config_coop_4p(void);     // 1 on, 0 off
 PORT_MS_ABI int port_config_visual_deterministic(void); // ODST_VISUAL_DETERMINISTIC=1: freeze wall-clock HUD/radar/particle RNG for visual tests
 // [audio] microphone: "off", "default", or a host capture device ID (live). Returns its length.
@@ -153,6 +162,7 @@ int port_config_invert_mouse_y(void);            // 1: moving the mouse forward 
 int port_config_crouch_hold(void);          // 1 hold to crouch, 0 a press toggles it
 int port_config_kbm_preset(void);           // port_kbm_preset: what the bindings started from
 int port_config_controller_rumble(void);    // 1 controller rumble enabled, 0 disabled for all controllers
+int port_config_controller_aiming(void);    // 0 original (ODST's own stick response), 1 modern
 // [bindings]: every action's inputs as they are now (a binding halo3_odst.ini leaves out has kbm_preset's).
 void port_config_kbm_bindings(port_kbm_bindings *out);
 // Sets the bindings that differ from `bindings` (the menu's capture: port_kbm_assign on port_config_kbm_bindings).
