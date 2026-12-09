@@ -10,7 +10,8 @@
 // - following_camera.cpp: the third-person vehicle camera.
 // The weapon in hand widens with it, as the game draws it: its camera is the player's view narrowed by
 // c_first_person_view::m_fov_scale, so a wider view shows it smaller. The reticle stays on the aim at any width:
-// observer_result_compute_parameters places it by the view's tangent. Cinematics, the dead camera and the flying
+// observer_result_compute_parameters places it by the view's tangent. A screen effect's lens (VISR's) works on ODST's
+// own view and is widened with it: render_objects_screen_effect_field_of_view. Cinematics, the dead camera and the flying
 // cameras are left as they were.
 
 #if !defined(_XBOX) || defined(__clang__)

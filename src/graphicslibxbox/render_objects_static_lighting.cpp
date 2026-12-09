@@ -40,6 +40,7 @@
 #include "render/render_objects_globals.h"
 #include "ai/ai_dialogue_globals.h"
 #include "camera/camera_fx_settings.h"
+#include "camera/camera_field_of_view_setting.h"
 #include "objects/object_reference_types.h"
 #include "math/real_math_globals.h"
 #include "math/random_math.h"
@@ -1548,8 +1549,19 @@ float render_objects_screen_effect_field_of_view(const real_point3d *position, c
     float change = fov_out - fov_in;
     if (fabsf(change) <= k_real_epsilon)
         return field_of_view;
+#if !defined(_XBOX) || defined(__clang__)
+    // PC: the Field of View setting (camera/camera_field_of_view_setting.h). ODST takes the tangent of the whole
+    // view, which turns negative past 90 degrees: a wider view under a lens effect (VISR's) collapsed to the minimum.
+    // The lens works on ODST's own view and is then widened like the rest; at ODST's own (scale 1) this is retail.
+    const float setting_scale = camera_field_of_view_setting_scale();
+    field_of_view /= setting_scale;
+#endif
     float tangent = (float)tan(field_of_view) * (float)pow(2.0, (double)change);
     float adjusted = (float)atan(tangent);
+#if !defined(_XBOX) || defined(__clang__)
+    if (setting_scale != 1.0f)
+        adjusted = PIN(adjusted, k_observer_field_of_view_minimum, k_observer_field_of_view_maximum) * setting_scale;
+#endif
     return PIN(adjusted, k_observer_field_of_view_minimum, k_observer_field_of_view_maximum);
 }
 
