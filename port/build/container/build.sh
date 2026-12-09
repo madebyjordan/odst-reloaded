@@ -559,6 +559,7 @@ EOF
       cp /src/port/packaging/update-windows.ps1   "$WIN_STAGE/bin/update.ps1"
       stage_pipeline_keys "$WIN_STAGE/bin"
       stage_fonts "$WIN_STAGE/bin/fonts"
+      install -m644 /src/port/data/fonts/Lato-Regular.ttf /src/port/data/fonts/Lato-OFL.txt "$WIN_STAGE/bin/fonts/"
       printf "%s\n" "$version"                    > "$WIN_STAGE/VERSION"
       printf "%s\n" "$shader_abi"                 > "$WIN_STAGE/SHADER_ABI"
       cp /etc/odst-build-manifest                 "$WIN_STAGE/BUILD_MANIFEST.txt"
