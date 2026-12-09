@@ -1161,8 +1161,10 @@ int port_hd_hud_slot(const real_rectangle2d &texels)
 // Both rectangles describe the same visible piece of the retail glyph. This also
 // works for a curved HUD quad whose local coordinates have already been scaled.
 D3DTexture *port_hd_place_glyph(int slot, float screen_scale, real_rectangle2d *position,
-    const real_rectangle2d *retail_texels, real_rectangle2d *uv)
+    const real_rectangle2d *retail_texels, real_rectangle2d *uv, s_port_hd_glyph_pen *pen)
 {
+    if (pen)
+        pen->advance = 0.0f;
     const s_rasterizer_text_hd_slot &retail = g_hd_glyph_slots[slot];
     const s_hardware_character &tile = g_rasterizer_text_glyph_cache.entries[slot];
     if (!retail.strike_size || (retail.ink_center_x == 0 && !retail.keycap) || screen_scale <= 0)
@@ -1209,12 +1211,27 @@ D3DTexture *port_hd_place_glyph(int slot, float screen_scale, real_rectangle2d *
         y = baseline_y - hd.bearing_y * dy;
         w = hd.width * dx;
         h = hd.height * dy;
+        if (pen)
+        {
+            pen->pen = x - hd.bearing_x * dx;
+            pen->advance = hd.advance * dx;
+            pen->em = height * dx;
+            pen->pixel = sx;
+            pen->baseline = baseline_y;
+        }
     }
+    // Clip only the sides the layout clipped (a scrolling list, a text box); an outline may reach past its retail bitmap.
+    const float tile_x1 = tile.x + retail.width, tile_y1 = tile.y + retail.height;
     real_rectangle2d clipped;
-    set_rectangle2d_corners(&clipped, MAX(position->x0, x), MIN(position->x1, x + w),
-        MAX(position->y0, y), MIN(position->y1, y + h));
+    set_rectangle2d_corners(&clipped,
+        retail_texels->x0 > tile.x ? MAX(position->x0, x) : x,
+        retail_texels->x1 < tile_x1 ? MIN(position->x1, x + w) : x + w,
+        retail_texels->y0 > tile.y ? MAX(position->y0, y) : y,
+        retail_texels->y1 < tile_y1 ? MIN(position->y1, y + h) : y + h);
     if (clipped.x1 <= clipped.x0 || clipped.y1 <= clipped.y0)
         return NULL;
+    if (pen && (clipped.x0 != x || clipped.x1 != x + w))
+        pen->advance = 0.0f;
     const float du = (uv->x1 - uv->x0) / w, dv = (uv->y1 - uv->y0) / h;
     uv->x1 = uv->x0 + (clipped.x1 - x) * du;
     uv->y1 = uv->y0 + (clipped.y1 - y) * dv;
@@ -1404,6 +1421,48 @@ static void rasterizer_text_snap_hd_glyph(rasterizer_vertex_screen *corners, con
 }
 #endif
 
+// The retail layout places each glyph on its own strike's whole pixels (with its own tracking), so at the screen's size
+// every gap is off by up to a pixel. Within a word (glyphs on one line with no space, keycap or clip between them),
+// keep the first and last glyph where the layout put them and space the rest by the HD font's own advances, with the
+// word's tracking shared evenly between its gaps. A gap further from that than the retail rounding (kerning) keeps the
+// difference.
+static void rasterizer_text_space_hd_words(real_rectangle2d *positions, const s_port_hd_glyph_pen *pens,
+    D3DTexture *const *textures, long count)
+{
+    for (long first = 0; first < count;)
+    {
+        long last = first;
+        float advances = 0.0f;
+        while (textures[last] && pens[last].advance > 0.0f && last + 1 < count && textures[last + 1] &&
+            pens[last + 1].advance > 0.0f && pens[last + 1].baseline == pens[last].baseline &&
+            pens[last + 1].pen - pens[last].pen - pens[last].advance > -0.15f * pens[last].em &&
+            pens[last + 1].pen - pens[last].pen - pens[last].advance < 0.18f * pens[last].em)
+            advances += pens[last++].advance;
+        if (last - first >= 2)
+        {
+            const long gaps = last - first;
+            const float tracking = (pens[last].pen - pens[first].pen - advances) / gaps;
+            const float rounding = 0.6f * pens[first].pixel;
+            float kerning[64], kept = 0.0f;
+            for (long i = first; i < last; i++)
+            {
+                const float off = pens[i + 1].pen - pens[i].pen - pens[i].advance - tracking;
+                kerning[i] = off > rounding ? off - rounding : off < -rounding ? off + rounding : 0.0f;
+                kept += kerning[i];
+            }
+            float pen = pens[first].pen;
+            for (long i = first + 1; i < last; i++)
+            {
+                pen += pens[i - 1].advance + tracking + kerning[i - 1] - kept / gaps;
+                const float shift = pen - pens[i].pen;
+                positions[i].x0 += shift;
+                positions[i].x1 += shift;
+            }
+        }
+        first = last + 1;
+    }
+}
+
 static __forceinline real_vector2d rasterizer_text_get_aspect_ratio_scaling()
 {
     calculate_aspect_ratio_scaling();
@@ -1441,6 +1500,32 @@ bool c_rasterizer_draw_string::render_glyphs_with_color_and_offset(c_font_cache 
 #if !defined(_XBOX) || defined(__clang__)
         D3DTexture *hd_textures[64];
         bool has_hd_glyphs = false;
+        // Every glyph's HD placement first, so a word's glyphs can be spaced together.
+        D3DTexture *hd_placed[64];
+        real_rectangle2d hd_positions[64], hd_uvs[64];
+        s_port_hd_glyph_pen hd_pens[64];
+        const long hd_count = MIN(m_glyph_group_render_data.index_count, 64L);
+        for (long i = 0; hd_enabled && i < hd_count; i++)
+        {
+            long hardware_index;
+            utf32 character;
+            character.character = m_glyph_group_render_data.glyphs[i].character;
+            hd_placed[i] = NULL;
+            if (!rasterizer_text_try_and_get_glyph(font_cache, (e_font_id)texture_index, character, true, 0, &hardware_index) ||
+                !(hd_text || g_hd_glyph_slots[hardware_index].keycap))
+                continue;
+            const s_hardware_character &tile = g_rasterizer_text_glyph_cache.entries[hardware_index];
+            const auto &glyph = m_glyph_group_render_data.glyphs[i];
+            const float left = offset->i * scale + glyph.x, top = offset->j * scale + glyph.y;
+            const float u = (float)tile.x + glyph.tx, v = (float)tile.y + glyph.ty;
+            real_rectangle2d texels;
+            set_rectangle2d_corners(&hd_positions[i], left, glyph.width * scale + left, top, glyph.height * scale + top);
+            set_rectangle2d_corners(&texels, u, u + glyph.width, v, v + glyph.height);
+            hd_placed[i] = port_hd_place_glyph(hardware_index, scale * render_scale.j, &hd_positions[i], &texels,
+                &hd_uvs[i], &hd_pens[i]);
+        }
+        if (hd_enabled && sine_rotation == k_rasterizer_text_zero)
+            rasterizer_text_space_hd_words(hd_positions, hd_pens, hd_placed, hd_count);
 #endif
         for (long i = 0; i < m_glyph_group_render_data.index_count; i++)
         {
@@ -1471,13 +1556,11 @@ bool c_rasterizer_draw_string::render_glyphs_with_color_and_offset(c_font_cache 
 #if !defined(_XBOX) || defined(__clang__)
             real_rectangle2d hd_uv;
             D3DTexture *hd_texture = NULL;
-            if (hd_enabled)
+            if (hd_enabled && i < hd_count)
             {
-                real_rectangle2d position, texels;
-                set_rectangle2d_corners(&position, left, corners[1].x, top, corners[2].y);
-                set_rectangle2d_corners(&texels, u_base, u_base + width, v_base, v_base + height);
-                if (hd_text || g_hd_glyph_slots[hardware_index].keycap)
-                    hd_texture = port_hd_place_glyph(hardware_index, scale * render_scale.j, &position, &texels, &hd_uv);
+                const real_rectangle2d &position = hd_positions[i];
+                hd_texture = hd_placed[i];
+                hd_uv = hd_uvs[i];
                 if (hd_texture)
                 {
                     corners[0].x = corners[3].x = position.x0;
