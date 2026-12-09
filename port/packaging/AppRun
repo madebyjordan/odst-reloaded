@@ -49,7 +49,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 updater_curl_setup() {
-  UPD_REPO="${ODST_UPDATE_REPO:-summers-aaron/halo-3-odst}"
+  UPD_REPO="${ODST_UPDATE_REPO:-madebyjordan/odst-reloaded}"
   UPD_API_BASE="${ODST_UPDATE_API_BASE:-https://api.github.com/repos/${UPD_REPO}}"
   UPD_TOKEN="${ODST_UPDATE_TOKEN:-${ODST_GITHUB_TOKEN:-${GITHUB_TOKEN:-}}}"
   UPD_PROTOCOLS='=https'

@@ -26,6 +26,8 @@
 #define CONFIG_FILE_MAX 32768ul   // bytes of halo3_odst.ini read at most (a larger file is not read, and not overwritten)
 #define CONFIG_TEXT_MAX 49152ul   // bytes of halo3_odst.ini written at most
 #define CONFIG_FILE_NAME "halo3_odst.ini"
+// Halo 3 Online, the server Halo 3 Reloaded and ODST Reloaded share (server/ in madebyjordan/halo-3-reloaded)
+#define PORT_CONFIG_DEFAULT_LIVE_SERVER "https://34-68-131-83.sslip.io"
 
 typedef unsigned long config_size;
 
@@ -106,7 +108,7 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
       "the first UDP port System Link uses" },
     { k_section_network, "lan_peer", "ODST_LAN_PEER", k_kind_text, 0, 0, 0, 0, "",
       "other PCs to reach directly when broadcasts do not (a VPN): ip[:port], comma-separated" },
-    { k_section_network, "live_server", "ODST_LIVE_SERVER", k_kind_text, 0, 0, 0, 0, "https://slopboxlive.com",
+    { k_section_network, "live_server", "ODST_LIVE_SERVER", k_kind_text, 0, 0, 0, 0, PORT_CONFIG_DEFAULT_LIVE_SERVER,
       "a Live server (https://host or http://host:port); empty: Live is off" },
     { k_section_network, "coop_4p", "ODST_COOP_4P", k_kind_flag, 1, 0, 0, 0, "1",
       "4-player local and System Link campaign co-op: 1 on, 0 off" },
@@ -893,6 +895,13 @@ static unsigned long write_file(const char values[][PORT_CONFIG_VALUE], int crea
 
 // The variable's value for `value` of setting `setting` in `out`; 0 when the variable stays unset (the setting's
 // automatic value: the subsystem decides, or finds the file, itself).
+// halo3_odst.ini still naming SlopBox Live, the old default
+static int is_old_default_live_server(const char *value)
+{
+    return same(value, "https://slopboxlive.com") || same(value, "http://slopboxlive.com") ||
+           same(value, "https://slopboxlive.com/") || same(value, "http://slopboxlive.com/");
+}
+
 static int variable_value(int setting, const char *value, char out[PORT_STORAGE_PATH])
 {
     if ((setting == PORT_SETTING_VSYNC || setting == PORT_SETTING_RENDERER || setting == PORT_SETTING_AUDIO_BACKEND) &&
@@ -902,6 +911,10 @@ static int variable_value(int setting, const char *value, char out[PORT_STORAGE_
         return 0;
     if (value[0] == 0)
         return 0;
+    if (setting == PORT_SETTING_LIVE_SERVER && is_old_default_live_server(value)) {
+        copy_string(out, PORT_STORAGE_PATH, PORT_CONFIG_DEFAULT_LIVE_SERVER);
+        return 1;
+    }
     if (k_settings[setting].kind != k_kind_path) {
         copy_string(out, PORT_STORAGE_PATH, value);
         return 1;

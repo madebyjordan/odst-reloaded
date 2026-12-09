@@ -5,7 +5,7 @@ param(
     [string]$InstallDir,
 
     [string]$CurrentVersion = "unknown",
-    [string]$Repo = "summers-aaron/halo-3-odst",
+    [string]$Repo = "madebyjordan/odst-reloaded",
     [string]$TargetVersion = "",
     [string]$PinnedVersionFile = "",
     [switch]$ListVersions,

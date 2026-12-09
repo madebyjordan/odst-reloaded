@@ -20,6 +20,12 @@ extern double strtod(const char *, char **);
 #ifndef PORT_LIVE_PROTOCOL_VERSION
 #define PORT_LIVE_PROTOCOL_VERSION 1
 #endif
+// Which game this is, on every request (X-Halo3-Client: odstreloaded/<release>; net=<n>), beside the User-Agent every
+// ODST port sends, so Halo 3 Online's server can tell ODST Reloaded from other ODST ports sharing it (they all meet).
+// net is what games send each other during a match: a change that stops this game playing with other ODST ports
+// takes the next number.
+#define PORT_LIVE_CLIENT_PORT "odstreloaded"
+#define PORT_LIVE_NET_VERSION 1
 
 #define LIVE_TITLE_ID PORT_TITLE_ID_TEXT // port/sdk/runtime/port_title.h
 #define LIVE_MAX_TCP_SOCKETS 64
@@ -1247,6 +1253,37 @@ static int http_connect(live_connection *conn)
     return 0;
 }
 
+// The release this game is (the launcher's ODST_RELEASE_VERSION: "v0.2.0" -> "0.2.0"), for X-Halo3-Client; "dev"
+// for a build started without it. Letters, digits and . + - _ only, at most 31.
+static const char *live_release_version(void)
+{
+    static char version[32];
+    if (__atomic_load_n(&version[0], __ATOMIC_ACQUIRE) == 0) {
+        const char *v = lan_host_getenv("ODST_RELEASE_VERSION");
+        char out[32];
+        unsigned int n = 0;
+        if (v != 0 && (*v == 'v' || *v == 'V'))
+            v++;
+        for (; v != 0 && *v != 0 && n + 1 < sizeof(out); v++) {
+            const char c = *v;
+            if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '+' ||
+                c == '-' || c == '_')
+                out[n++] = c;
+        }
+        if (n == 0) {
+            out[0] = 'd'; out[1] = 'e'; out[2] = 'v';
+            n = 3;
+        }
+        out[n] = 0;
+        // the same text whichever thread gets here first; the first character last, so a reader that sees it set
+        // sees the rest
+        for (unsigned int i = 1; i <= n; i++)
+            version[i] = out[i];
+        __atomic_store_n(&version[0], out[0], __ATOMIC_RELEASE);
+    }
+    return version;
+}
+
 // Performs an HTTP/1.1 request against g_live.server_host:server_port, with the account's bearer token `token`.
 // Returns the HTTP status code (e.g. 200, 201, 204, 404), or -1 when no whole response came (no connection, no answer
 // in LIVE_HTTP_TIMEOUT_MS). Never under the lock.
@@ -1277,6 +1314,10 @@ static int live_http_request_auth(const char *method, const char *path, const ch
     }
     sb_str(&h, "\r\nX-Halo3-Protocol-Version: ");
     sb_u64(&h, PORT_LIVE_PROTOCOL_VERSION);
+    sb_str(&h, "\r\nX-Halo3-Client: " PORT_LIVE_CLIENT_PORT "/");
+    sb_str(&h, live_release_version());
+    sb_str(&h, "; net=");
+    sb_u64(&h, PORT_LIVE_NET_VERSION);
     sb_str(&h, "\r\nUser-Agent: halo3-odst/1\r\nAccept: application/json\r\n");
     if (token != 0 && token[0] != 0) {
         sb_str(&h, "Authorization: Bearer ");
@@ -1602,12 +1643,12 @@ static void account_error(int status, const char *response, port_live_auth_resul
     const char *fallback = "The Live server could not sign you in.";
     if (status == 409 || (status == 400 && (contains_ci(detail, "taken") || contains_ci(error, "taken")))) {
         code = PORT_LIVE_AUTH_GAMERTAG_TAKEN;
-        fallback = "That gamertag is already taken on SlopBox Live. Choose another name.";
+        fallback = "That gamertag is already taken on Halo 3 Online. Choose another name.";
     } else if (status == 400 &&
                (contains_ci(detail, "1-15") || contains_ci(error, "1-15") || contains_ci(detail, "invalid") ||
                 contains_ci(error, "invalid") || contains_ci(detail, "required") || contains_ci(error, "required"))) {
         code = PORT_LIVE_AUTH_INVALID_GAMERTAG;
-        fallback = "Enter a valid SlopBox Live gamertag.";
+        fallback = "Enter a valid Halo 3 Online gamertag.";
     } else if (status == 401) {
         code = PORT_LIVE_AUTH_TOKEN_REJECTED;
         fallback = "The Live server rejected the account credentials.";
@@ -1619,7 +1660,7 @@ static void account_error(int status, const char *response, port_live_auth_resul
         fallback = "Rate limited. Wait a moment and try again.";
     } else if (status < 0) {
         code = PORT_LIVE_AUTH_UNREACHABLE;
-        fallback = "Could not reach the SlopBox Live server.";
+        fallback = "Could not reach the Halo 3 Online server.";
     }
     auth_detail(result, code, detail[0] ? detail : error[0] ? error : fallback);
 }
@@ -1743,7 +1784,7 @@ static void sign_in_account(const char *path, const char *profile, const char *r
     result->status = renamed ? PORT_LIVE_AUTH_RENAMED_SUFFIX : PORT_LIVE_AUTH_OK;
     sbuf detail;
     sb_init(&detail, result->detail, sizeof(result->detail));
-    sb_str(&detail, renamed ? "Connected as " : "Connected to SlopBox Live as ");
+    sb_str(&detail, renamed ? "Connected as " : "Connected to Halo 3 Online as ");
     sb_str(&detail, reply.gamertag);
     if (renamed) {
         sb_str(&detail, " (");

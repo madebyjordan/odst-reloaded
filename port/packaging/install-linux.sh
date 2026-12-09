@@ -112,7 +112,7 @@ verify_checksum() {
 }
 
 fetch_release() {
-    local tag=$1 releases=https://github.com/summers-aaron/halo-3-odst/releases
+    local tag=$1 releases=https://github.com/madebyjordan/odst-reloaded/releases
     local curl=(curl -q -sSL --retry 2 --connect-timeout 10 --globoff --proto '=https' --proto-redir '=https')
     local latest name=Halo3ODST-x86_64.AppImage base sums status
     if [[ -z $tag ]]; then
