@@ -61,6 +61,7 @@ enum port_setting {
     PORT_SETTING_LAN_PEER,      // [network] lan_peer       ODST_LAN_PEER       ip[:port],...
     PORT_SETTING_LIVE_SERVER,   // [network] live_server    ODST_LIVE_SERVER    http://host:port
     PORT_SETTING_COOP_4P,       // [network] coop_4p        ODST_COOP_4P        1 | 0                            (live)
+    PORT_SETTING_FIREFIGHT_BOTS, // [network] firefight_bots ODST_FIREFIGHT_BOTS 0 | 1 | 2 | 3                   (live)
     PORT_SETTING_MAPS_DIR,      // [paths]   maps_dir       ODST_DISC           the maps' folder, or the game folder
     PORT_SETTING_SHADERS_PACK,  // [paths]   shaders_pack   ODST_SHADER_PACK    the shader pack file
     PORT_SETTING_USERDATA_DIR,  // [paths]   userdata_dir   ODST_DATA           title data, including saves and caches
@@ -149,6 +150,7 @@ PORT_MS_ABI float port_config_field_of_view(void); // the player's view in degre
 PORT_MS_ABI float port_config_field_of_view_scale(void); // the factor on the player's view: 1 at ODST's own
 PORT_MS_ABI int port_config_centered_crosshair(void); // 0 lowered (ODST's own), 1 centered
 PORT_MS_ABI int port_config_coop_4p(void);     // 1 on, 0 off
+PORT_MS_ABI int port_config_firefight_bots(void); // bot squadmates a Firefight lobby fills empty places with: 0 (off) .. 3
 PORT_MS_ABI int port_config_visual_deterministic(void); // ODST_VISUAL_DETERMINISTIC=1: freeze wall-clock HUD/radar/particle RNG for visual tests
 // [audio] microphone: "off", "default", or a host capture device ID (live). Returns its length.
 PORT_MS_ABI unsigned int port_config_mic_device(char *out, unsigned int capacity);

@@ -68,6 +68,9 @@ static const port_setting_descriptor k_gameplay_rows[] = {
       { "0", "1" }, { "Retail TV", "Symmetric" } },
     { PORT_SETTING_COOP_4P, "4-Player Campaign Co-op", "Allows up to 4 players in local and System Link campaign co-op.",
       { "0", "1" }, { "Off", "On" } },
+    { PORT_SETTING_FIREFIGHT_BOTS, "Firefight Bots",
+      "Bot squadmates fill the empty places in a Firefight lobby (My Xbox 360 and System Link). A player who joins takes a bot's place.",
+      { "0", "1", "2", "3" }, { "Off", "1", "2", "3" } },
 };
 
 static const port_setting_descriptor k_audio_network_rows[] = {
@@ -109,7 +112,7 @@ static const port_setting_descriptor k_kbm_rows[] = {
 static const port_settings_category k_categories[] = {
     { "Display", "Window mode, output resolution and frame pacing.", k_display_rows, ROW_COUNT(k_display_rows), 0 },
     { "Graphics", "Image quality, draw distance and split-screen detail.", k_graphics_rows, ROW_COUNT(k_graphics_rows), 0 },
-    { "Gameplay / HUD", "Field of view, crosshair position, controller aiming, co-op and split-screen HUD margins.", k_gameplay_rows, ROW_COUNT(k_gameplay_rows), 0 },
+    { "Gameplay / HUD", "Field of view, crosshair position, controller aiming, co-op, Firefight bots and split-screen HUD margins.", k_gameplay_rows, ROW_COUNT(k_gameplay_rows), 0 },
     { "Audio & Network", "Voice chat and multiplayer connectivity.", k_audio_network_rows, ROW_COUNT(k_audio_network_rows), 0 },
     { "Mouse & Keyboard", "Mouse look, crouch behavior and key bindings.", k_kbm_rows, ROW_COUNT(k_kbm_rows), 1 },
 };

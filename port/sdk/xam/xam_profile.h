@@ -79,6 +79,11 @@ PORT_MS_ABI int port_profile_user_owns_xuid(unsigned int user_index, unsigned lo
 unsigned long port_profile_sign_in(unsigned long user_index, unsigned long profile, unsigned long *changed);
 unsigned long port_profile_sign_in_guest(unsigned long user_index, unsigned long *changed);
 unsigned long port_profile_sign_out(unsigned long user_index, unsigned long *changed);
+// A Firefight bot (port/sdk/online/firefight_bots.cpp): a guest, as port_profile_sign_in_guest makes one (nothing saved,
+// signed out with its sponsor), named `name` (cut to 15 characters) instead of "<sponsor> (<n>)".
+unsigned long port_profile_sign_in_bot(unsigned long user_index, const char *name, unsigned long *changed);
+// Whether user `user_index` is signed in as a bot.
+int port_profile_user_is_bot(unsigned long user_index);
 // The user a guest signing in on `user_index` would be the guest of: the lowest-numbered user other than it signed in
 // to a profile (a guest cannot sponsor one); -1 when there is none.
 long port_profile_guest_sponsor(unsigned long user_index);

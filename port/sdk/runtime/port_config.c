@@ -53,6 +53,7 @@ static const char *const k_aspect_ratios[] = { "auto", "16:9", "16:10", "21:9", 
 static const char *const k_vsync_modes[] = { "auto", "1", "0", 0 };
 static const char *const k_renderers[] = { "auto", "vulkan", 0 };
 static const char *const k_draw_distances[] = { "1", "2", "4", 0 };
+static const char *const k_firefight_bots[] = { "0", "1", "2", "3", 0 };
 static const char *const k_anisotropies[] = { "0", "4", "8", "16", 0 };
 static const char *const k_antialiasings[] = { "off", "fxaa", "smaa", 0 };
 static const char *const k_shadow_resolutions[] = { "512", "1024", "2048", 0 };
@@ -122,6 +123,8 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
       "a Live server (https://host or http://host:port); empty: Live is off" },
     { k_section_network, "coop_4p", "ODST_COOP_4P", k_kind_flag, 1, 0, 0, 0, "1",
       "4-player local and System Link campaign co-op: 1 on, 0 off" },
+    { k_section_network, "firefight_bots", "ODST_FIREFIGHT_BOTS", k_kind_choice, 1, 0, 0, k_firefight_bots, "0",
+      "bot squadmates that fill a Firefight lobby's empty places (My Xbox 360 and System Link): 0 (off) to 3" },
     { k_section_paths, "maps_dir", "ODST_DISC", k_kind_path, 0, 0, 0, 0, "",
       "the game folder (with maps/ and bink/ in it), or its maps folder" },
     { k_section_paths, "shaders_pack", "ODST_SHADER_PACK", k_kind_path, 0, 0, 0, 0, "",
@@ -177,7 +180,7 @@ static int exported(int setting)
            setting != PORT_SETTING_SPLITSCREEN_QUALITY &&
            setting != PORT_SETTING_SPLITSCREEN_SYMMETRIC_HUD && setting != PORT_SETTING_FIELD_OF_VIEW &&
            setting != PORT_SETTING_CROSSHAIR_POSITION && setting != PORT_SETTING_MIC_DEVICE &&
-           setting != PORT_SETTING_COOP_4P;
+           setting != PORT_SETTING_COOP_4P && setting != PORT_SETTING_FIREFIGHT_BOTS;
 }
 
 static const char k_file_comment[] =
@@ -227,6 +230,7 @@ static struct {
     int splitscreen_full_quality;
     int splitscreen_symmetric_hud;
     int coop_4p;
+    int firefight_bots;
     int raw_mouse;
     int invert_mouse_y;
     int crouch_hold;
@@ -236,6 +240,11 @@ static struct {
     int controller_aiming;
 } g_config_cache;
 static unsigned long field_of_view_of(const char *value);
+// A firefight_bots value: 0..3, 0 for anything else.
+static int firefight_bots_of(const char *value)
+{
+    return value[0] >= '0' && value[0] <= '3' && value[1] == 0 ? value[0] - '0' : 0;
+}
 
 static volatile char g_save_busy; // one port_config_save at a time (g_file, g_text)
 static char g_file[CONFIG_FILE_MAX];
@@ -1288,6 +1297,8 @@ void port_config_init(void)
         v = g_config.locked[PORT_SETTING_COOP_4P] ? g_config.launch[PORT_SETTING_COOP_4P] : g_config.value[PORT_SETTING_COOP_4P];
         on = flag_of(v, length_of(v));
         __atomic_store_n(&g_config_cache.coop_4p, on >= 0 ? on : 1, __ATOMIC_RELAXED);
+        v = g_config.locked[PORT_SETTING_FIREFIGHT_BOTS] ? g_config.launch[PORT_SETTING_FIREFIGHT_BOTS] : g_config.value[PORT_SETTING_FIREFIGHT_BOTS];
+        __atomic_store_n(&g_config_cache.firefight_bots, firefight_bots_of(v), __ATOMIC_RELAXED);
         v = g_config.locked[PORT_SETTING_RAW_MOUSE] ? g_config.launch[PORT_SETTING_RAW_MOUSE] : g_config.value[PORT_SETTING_RAW_MOUSE];
         on = flag_of(v, length_of(v));
         __atomic_store_n(&g_config_cache.raw_mouse, on >= 0 ? on : 1, __ATOMIC_RELAXED);
@@ -1439,6 +1450,9 @@ int port_config_set(int setting, const char *value)
             case PORT_SETTING_COOP_4P:
                 on = flag_of(v, length_of(v));
                 __atomic_store_n(&g_config_cache.coop_4p, on >= 0 ? on : 1, __ATOMIC_RELAXED);
+                break;
+            case PORT_SETTING_FIREFIGHT_BOTS:
+                __atomic_store_n(&g_config_cache.firefight_bots, firefight_bots_of(v), __ATOMIC_RELAXED);
                 break;
             case PORT_SETTING_RAW_MOUSE:
                 on = flag_of(v, length_of(v));
@@ -1689,6 +1703,17 @@ PORT_MS_ABI int port_config_coop_4p(void)
     if (__builtin_expect(__atomic_load_n(&g_config.initialized, __ATOMIC_ACQUIRE), 1))
         return __atomic_load_n(&g_config_cache.coop_4p, __ATOMIC_RELAXED);
     return flag_now(PORT_SETTING_COOP_4P, 1);
+}
+
+PORT_MS_ABI int port_config_firefight_bots(void)
+{
+    if (__builtin_expect(__atomic_load_n(&g_config.initialized, __ATOMIC_ACQUIRE), 1))
+        return __atomic_load_n(&g_config_cache.firefight_bots, __ATOMIC_RELAXED);
+    char value[PORT_CONFIG_VALUE];
+    config_lock();
+    current(PORT_SETTING_FIREFIGHT_BOTS, value);
+    config_unlock();
+    return firefight_bots_of(value);
 }
 
 PORT_MS_ABI int port_config_visual_deterministic(void)

@@ -6,6 +6,7 @@
 #include "memory/data_inline.h"
 #include "game/player_control_deterministic_globals.h"
 #include "game/player_control_globals.h"
+#include "game/firefight_bots_hooks.h"
 #include "game/players_globals_types.h"
 #include "game/players_global_data.h"
 #include "game/campaign_metagame_globals.h"
@@ -1699,6 +1700,11 @@ void player_control_update(float world_seconds_elapsed, float game_seconds_elaps
                 action->unit_valid = 1;
                 action->unit_flags = ((unit_datum *)object_get(user->unit_index))->unit.unit_input_flags;
             }
+#if !defined(_XBOX) || defined(__clang__)
+            // PC: a Firefight bot's action replaces its controller's (game/firefight_bots_hooks.h).
+            if (firefight_bot_user(user_index))
+                firefight_bot_action(user_index, player_index, action);
+#endif
             player_control_update_state_actions(user_index);
             user_mask |= 1 << user_index;
         }

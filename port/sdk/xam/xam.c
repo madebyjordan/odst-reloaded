@@ -623,8 +623,21 @@ PORT_MS_ABI void port_sim_gamepad_set_right_stick(unsigned int user, short thumb
     g_sim_gamepad[user].thumb_ry = thumb_ry;
 }
 
+// Controllers a Firefight bot holds (port_xam_bot_sign_in): attached, never pressing anything. The bot's moves are made
+// in the game (port/sdk/online/firefight_bots.cpp), not on its controller.
+static int g_bot_controller[PORT_INPUT_USER_COUNT];
+
+static int bot_controller(port_dword user)
+{
+    return user < PORT_INPUT_USER_COUNT && __atomic_load_n(&g_bot_controller[user], __ATOMIC_ACQUIRE) != 0;
+}
+
 static int controller_state(port_dword user, port_input_gamepad *out)
 {
+    if (bot_controller(user)) {
+        __builtin_memset(out, 0, sizeof(*out));
+        return 1;
+    }
     if (__atomic_load_n(&g_sim_gamepad[user].active, __ATOMIC_ACQUIRE)) {
         __builtin_memset(out, 0, sizeof(*out));
         out->buttons = g_sim_gamepad[user].buttons;
@@ -686,6 +699,8 @@ static int controller_attached(port_dword user, int has_source)
 static int controller_connected(port_dword user)
 {
     port_input_gamepad pad;
+    if (bot_controller(user))
+        return 1;
     return controller_attached(user, __atomic_load_n(&g_sim_gamepad[user].active, __ATOMIC_ACQUIRE) ||
         port_input_hardware_state(user, &pad, 0) || keyboard_present(user));
 }
@@ -693,6 +708,45 @@ static int controller_connected(port_dword user)
 int port_xam_controller_connected(unsigned long user)
 {
     return user < PORT_INPUT_USER_COUNT ? controller_connected((port_dword)user) : 0;
+}
+
+PORT_MS_ABI int port_xam_controller_is_bot(unsigned int user) { return bot_controller(user); }
+
+PORT_MS_ABI int port_xam_controller_free_for_bot(unsigned int user)
+{
+    if (user == 0 || user >= PORT_INPUT_USER_COUNT || bot_controller(user))
+        return 0;
+    // Somebody's: a gamepad on it, the input script's, a person signed in, or a --players slot.
+    port_input_gamepad pad;
+    if (port_input_hardware_state(user, &pad, 0) || keyboard_present(user) ||
+        __atomic_load_n(&g_sim_gamepad[user].active, __ATOMIC_ACQUIRE) || port_profile_signed_in(user) ||
+        user < port_requested_local_players())
+        return 0;
+    return 1;
+}
+
+PORT_MS_ABI unsigned int port_xam_bot_sign_in(unsigned int user, const char *name)
+{
+    if (!port_xam_controller_free_for_bot(user))
+        return 0x55; // ERROR_ALREADY_ASSIGNED
+    __atomic_store_n(&g_bot_controller[user], 1, __ATOMIC_RELEASE);
+    unsigned long changed = 0;
+    const unsigned long result = port_profile_sign_in_bot(user, name, &changed);
+    if (result != 0)
+        __atomic_store_n(&g_bot_controller[user], 0, __ATOMIC_RELEASE);
+    port_xam_signin_changed(changed);
+    return (unsigned int)result;
+}
+
+PORT_MS_ABI void port_xam_bot_sign_out(unsigned int user)
+{
+    if (!bot_controller(user))
+        return;
+    unsigned long changed = 0;
+    if (port_profile_user_is_bot(user))
+        port_profile_sign_out(user, &changed);
+    __atomic_store_n(&g_bot_controller[user], 0, __ATOMIC_RELEASE);
+    port_xam_signin_changed(changed);
 }
 
 port_dword XamInputGetState(port_dword user_index, port_dword flags, void *state)

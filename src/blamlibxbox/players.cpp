@@ -3,6 +3,7 @@
 #include "game/player_control_types.h"
 #include "motor/player_equipment_action_state.h"
 #include "game/player_control_deterministic_globals.h"
+#include "game/firefight_bots_hooks.h"
 #include "math/real_constant_pool_access.h"
 #include "ai/ai_player_storage.h"
 #include "cseries/global_real_argb_colors.h"
@@ -573,6 +574,10 @@ int players_get_active_user_count(void)
       in_progress = cinematic->in_progress;
     if (!in_progress && players_globals->suppressed == 0) {
       short count = player_mapping_globals->local_player_count;
+#if !defined(_XBOX) || defined(__clang__)
+      // PC: Firefight bots are local players with no view (game/firefight_bots_hooks.h).
+      count = (short)firefight_bot_view_count(count);
+#endif
       if (count > 1) {
         if (count < 4)
           return count;

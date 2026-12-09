@@ -12,6 +12,7 @@
 // @address 0x11df75c g_chud_scripting_globals
 // @address 0x11df878 g_object_message_queue
 #include "simulation/simulation_watcher_types.h"
+#include "game/firefight_bots_hooks.h"
 // @address 0x73e318 g_widget_types
 // @address 0x8c29c0 g_saved_film_playback
 // @address 0x1142940 g_window_manager
@@ -2920,6 +2921,7 @@ void main_loop_body()
             port_ui_mouse_tick();
             port_marty_prime_tick();
             port_sim_scenario_tick(game_ticks_elapsed, world_seconds_elapsed);
+            firefight_bots_tick();
         }
 #endif
     }
