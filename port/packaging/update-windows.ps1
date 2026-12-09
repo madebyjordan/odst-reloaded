@@ -543,7 +543,13 @@ try {
             exit $InstallFailed
         }
 
-        $Entries = Get-ChildItem -LiteralPath $SourceRoot | Sort-Object { $_.Name -eq "VERSION" }
+        # The zip carries portable.txt, which makes a folder portable (.\userdata, .\userdata\profiles). A folder
+        # without it uses the installed defaults (%LOCALAPPDATA%\halo3-odst and halo-profiles): it keeps them, or the
+        # update would start it over with a new Player 1 and default settings.
+        $KeepInstalledDefaults = -not (Test-Path -LiteralPath (Join-Path $InstallDir "portable.txt") -PathType Leaf)
+        $Entries = Get-ChildItem -LiteralPath $SourceRoot |
+            Where-Object { -not ($KeepInstalledDefaults -and $_.Name -eq "portable.txt") } |
+            Sort-Object { $_.Name -eq "VERSION" }
         $Names = @($Entries.Name)
         foreach ($Entry in $Entries) {
             $Existing = Join-Path $InstallDir $Entry.Name
