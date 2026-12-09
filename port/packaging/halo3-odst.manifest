@@ -5,7 +5,7 @@
     processorArchitecture="*"
     name="Halo3ODST.PC.Port.Launcher"
     type="win32"/>
-  <description>Halo 3: ODST Native PC Port</description>
+  <description>ODST Reloaded</description>
   <dependency>
     <dependentAssembly>
       <assemblyIdentity

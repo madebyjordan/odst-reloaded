@@ -1,15 +1,14 @@
-# Halo 3: ODST PC
+# ODST Reloaded
 
-A native 64-bit (`x86_64`) PC port of **Halo 3: ODST** (Xbox 360 Campaign Disc 1, Title ID `4D530877`) for **Linux** and **Windows**, built directly from C++ source with zero stubs and zero fillers.
+Play **Halo 3: ODST** (Xbox 360 Campaign Disc 1, Title ID `4D530877`) natively on your PC (**Windows** and **Linux**), with online Firefight and Campaign matchmaking on **Halo 3 Online**, the same network as [Halo 3 Reloaded](https://github.com/madebyjordan/halo-3-reloaded).
+
+ODST Reloaded is built on [summers-aaron/halo-3-odst](https://github.com/summers-aaron/halo-3-odst). Players on that port can matchmake with ODST Reloaded players too: see [halo3online.net/connect](https://halo3online.net/connect).
 
 > **Assets required:** This repository contains **no copyrighted game assets**, retail maps, Bink videos, shaders, or Xbox SDK files. You must supply your own legal retail Xbox 360 copy of *Halo 3: ODST* (Campaign Disc 1 ISO or extracted disc directory).
 
 ---
 
 ## Quick Start
-
-### RecompLauncher
-Install **Halo 3: ODST PC Port** in RecompLauncher. Open **Easy Setup**, select your retail *Halo 3: ODST* Campaign Disc 1 `.iso` or extracted disc folder (`default.xex` + `maps/`), click **Set Up**, then **Play**. (If you select an already-extracted folder, keep it on disk.)
 
 ### Standalone Downloads
 Download the latest release package for your platform:
@@ -24,7 +23,7 @@ Launch the app and select (or drag and drop) your retail *Halo 3: ODST* Disc 1 I
 
 Everything from the original Xbox 360 release is included. On top of the original game, the PC port adds:
 
-- **Online Matchmaking for Firefight & Campaign:** Dedicated **Firefight** and **Campaign** matchmaking playlists with independent difficulty selection and automatic same-playlist difficulty fallback matching over SlopBox Live, plus zero-port-forwarding NAT relay and shareable `ODST-` lobby invite codes.
+- **Online Matchmaking for Firefight & Campaign:** Dedicated **Firefight** and **Campaign** matchmaking playlists with independent difficulty selection and automatic same-playlist difficulty fallback matching over Halo 3 Online, plus zero-port-forwarding NAT relay and shareable `ODST-` lobby invite codes.
 - **High Frame Rates & Frame Interpolation:** Play at `30`, `60`, `120`, `144`, `240`, or **uncapped** FPS with smooth high-Hz motion interpolation between simulation ticks.
 - **Modern Display & Graphics Upgrades:**
   - Native **Vulkan 1.3** renderer on Linux and Windows with `VK_EXT_graphics_pipeline_library` (GPL) fast pipeline linking.
@@ -98,7 +97,7 @@ Settings live in `halo3_odst.ini` (alongside a portable install, inside RecompLa
 | `recomplauncher.json` | RecompLauncher integration manifest |
 | `src/` | Game engine translation units compiled natively for `x86_64` |
 | `include/` | Shared engine headers |
-| `port/sdk/` | Native PC implementation of the Xbox 360 SDK surface (Vulkan, audio, Bink, input, kernel, System Link/SlopBox Live, voice, VMX128) |
+| `port/sdk/` | Native PC implementation of the Xbox 360 SDK surface (Vulkan, audio, Bink, input, kernel, System Link/Halo 3 Online, voice, VMX128) |
 | `port/data/` | Load-time Xbox 360 → PC `.map` byte-swapping, texture untiling/transcoding, geometry conversion, and HD fonts |
 | `port/shaders/` | Runtime shader pack loader and Xenos SPIR-V ABI definitions |
 | `port/probe/` | Final `x86_64` executable link scripts and PC runtime extensions (high-Hz interpolation, Guide/mouse UI, ODST loading screen) |

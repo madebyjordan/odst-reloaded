@@ -1,4 +1,4 @@
-; Halo 3: ODST Native PC Port — Per-User Windows Installer (NSIS 3, Unicode, zero UAC)
+; ODST Reloaded — Per-User Windows Installer (NSIS 3, Unicode, zero UAC)
 ;
 ; Installs to %LOCALAPPDATA%\Programs\Halo 3 ODST without requiring administrator privileges.
 ; User game data (%LOCALAPPDATA%\halo3-odst) and config (%APPDATA%\halo3-odst\halo3_odst.ini) are
@@ -29,9 +29,9 @@ SetDateSave off
   !define OUT_FILE "Halo3ODST-Setup.exe"
 !endif
 
-!define APP_NAME "Halo 3: ODST"
-!define APP_FULL_NAME "Halo 3: ODST (Native PC Port)"
-!define APP_PUBLISHER "Halo 3: ODST PC Port"
+!define APP_NAME "ODST Reloaded"
+!define APP_FULL_NAME "ODST Reloaded"
+!define APP_PUBLISHER "ODST Reloaded"
 !define SHORTCUT_NAME "Halo 3 ODST"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Halo3ODSTPCPort"
 !define SHORTCUT_REV 1
@@ -54,7 +54,7 @@ ShowUnInstDetails nevershow
 !define MUI_ABORTWARNING
 
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ${APP_NAME} Setup"
-!define MUI_WELCOMEPAGE_TEXT "This wizard will install ${APP_FULL_NAME} (${APP_VERSION}) for your user account — no administrator permissions required.$\r$\n$\r$\nAfter installation, the launcher will guide you through selecting your retail ${APP_NAME} Disc 1 image and preparing your local game data.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "This wizard will install ${APP_FULL_NAME} (${APP_VERSION}) for your user account — no administrator permissions required.$\r$\n$\r$\nAfter installation, the launcher will guide you through selecting your retail Halo 3: ODST Disc 1 image and preparing your local game data.$\r$\n$\r$\nClick Next to continue."
 
 !define MUI_FINISHPAGE_TITLE "${APP_NAME} is Installed"
 !define MUI_FINISHPAGE_TEXT "${APP_FULL_NAME} has been installed.$\r$\n$\r$\nClick Finish to launch ${APP_NAME} and complete one-time disc setup."

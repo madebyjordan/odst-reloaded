@@ -2276,7 +2276,7 @@ extern "C" e_session_game_start_error multiplayer_game_hopper_compute_start_erro
 #if defined(HALO3_64BIT)
     // ODST Firefight Matchmaking seeds its hopper catalog and arena game sets locally from the disc,
     // so it does not require Halo 3's Bungie LSP title-server BLF files (manifest, network_configuration,
-    // map_signatures, banhammer, user_file) to start matchmaking over SlopBox Live.
+    // map_signatures, banhammer, user_file) to start matchmaking over Halo 3 Online (or any Live server).
     {
         const s_hopper_update_globals &globals = hopper_update_globals();
         if (globals.configuration_valid &&

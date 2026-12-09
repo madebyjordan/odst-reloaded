@@ -970,7 +970,7 @@ static int window_open(const char *title, unsigned int width, unsigned int heigh
 int port_window_open(const char *title, unsigned int width, unsigned int height)
 {
     if (title == 0 || __builtin_strcmp(title, "Halo 3") == 0)
-        title = "Halo 3: ODST";
+        title = "ODST Reloaded";
 
     port_window_input_lock();
     const int opened = window_open(title, width, height);

@@ -52,7 +52,7 @@ write_desktop() {
 [Desktop Entry]
 Type=Application
 Name=Halo 3: ODST
-Comment=Native 64-bit PC Port of Halo 3: ODST (Xbox 360)
+Comment=ODST Reloaded, a native PC port of Halo 3: ODST (Xbox 360)
 Exec=$cmd %f
 TryExec=$(desktop_string "$image")
 Icon=halo3-odst

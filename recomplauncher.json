@@ -1,7 +1,7 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "Halo 3: ODST PC Port",
+  "name": "ODST Reloaded",
   "repo": "madebyjordan/odst-reloaded",
   "inputs": [
     {

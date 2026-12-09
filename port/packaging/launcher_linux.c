@@ -1,4 +1,4 @@
-// Halo 3: ODST Native PC Port - Linux GUI Launcher & First-Run Setup (halo3-odst-launcher)
+// ODST Reloaded - Linux GUI Launcher & First-Run Setup (halo3-odst-launcher)
 //
 // Shared by BOTH Halo3ODST-x86_64.AppImage and Halo3ODST-x86_64.flatpak.
 // Links ONLY against libc, libm, libpthread, libdl (GLIBC <= 2.31).
@@ -2652,6 +2652,11 @@ static int xgui_hit_button(XGui *g, int mx, int my) {
 static void set_graphics_environment(void) {
     if (g_cfg.data_overridden) setenv("ODST_DATA", g_cfg.data_dir, 1);
     setenv("ODST_DISC", g_cfg.disc_path, 1);
+    // the release version, sent to Halo 3 Online so it can tell which build a player runs
+    if (g_cfg.local_version[0] && strcmp(g_cfg.local_version, "unknown") != 0)
+        setenv("ODST_RELEASE_VERSION", g_cfg.local_version, 1);
+    else
+        unsetenv("ODST_RELEASE_VERSION");
     if (g_cfg.custom_shader_pack) {
         setenv("ODST_SHADER_PACK", g_cfg.shader_pack, 1);
     } else if (!g_cfg.original_shaders) {
@@ -2817,7 +2822,7 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
 
     g.win = g_x11.XCreateSimpleWindow(dpy, root, wx, wy, (unsigned int)g.surf.w, (unsigned int)g.surf.h,
                                       0, COL_BG, COL_BG);
-    g_x11.XStoreName(dpy, g.win, error_only ? "Halo 3: ODST - Error" : "Halo 3: ODST");
+    g_x11.XStoreName(dpy, g.win, error_only ? "ODST Reloaded - Error" : "ODST Reloaded");
 
     // Fixed window size
     XSizeHints *hints = g_x11.XAllocSizeHints();
@@ -3490,7 +3495,7 @@ static void show_fatal_error(const char *title, const char *msg) {
 // Help / CLI / Defaults / Launch
 // ---------------------------------------------------------------------------
 static void print_version(void) {
-    printf("Halo 3: ODST PC Port %s (x86_64%s, shader ABI %s)\n",
+    printf("ODST Reloaded %s (x86_64%s, shader ABI %s)\n",
            g_cfg.local_version[0] ? g_cfg.local_version : "unknown",
            g_cfg.is_flatpak ? " Flatpak" : "",
            g_cfg.shader_abi[0] ? g_cfg.shader_abi : "unknown");
@@ -3498,7 +3503,7 @@ static void print_version(void) {
 
 static void print_help(void) {
     puts(
-        "Halo 3: ODST - Native 64-bit PC Port (Linux)\n"
+        "ODST Reloaded - native 64-bit PC port of Halo 3: ODST (Linux)\n"
         "\n"
         "Usage:\n"
         "  Halo3ODST-x86_64.AppImage [/path/to/Halo3ODST.iso | /path/to/odst-disc] [options]\n"

@@ -2,7 +2,7 @@
 Type=Application
 Name=Halo 3: ODST
 GenericName=First-Person Shooter
-Comment=Native 64-bit PC Port of Halo 3: ODST (Xbox 360)
+Comment=ODST Reloaded, a native PC port of Halo 3: ODST (Xbox 360)
 Exec=halo3-odst-launcher %f
 Icon=io.github.summers_aaron.Halo3ODST
 Categories=Game;ActionGame;Shooter;

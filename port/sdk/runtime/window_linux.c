@@ -356,7 +356,7 @@ static int try_inhibit_screensaver(void)
     if (msg == 0)
         return 0;
     dbus_iter_buf iter;
-    const char *app = "Halo 3: ODST", *reason = "Playing Halo 3: ODST";
+    const char *app = "ODST Reloaded", *reason = "Playing ODST Reloaded";
     g_inhibit.iter_init_append(msg, &iter);
     g_inhibit.iter_append_basic(&iter, 's', &app);
     g_inhibit.iter_append_basic(&iter, 's', &reason);
@@ -391,7 +391,7 @@ static int try_inhibit_power_management(void)
     if (msg == 0)
         return 0;
     dbus_iter_buf iter;
-    const char *app = "Halo 3: ODST", *reason = "Playing Halo 3: ODST";
+    const char *app = "ODST Reloaded", *reason = "Playing ODST Reloaded";
     g_inhibit.iter_init_append(msg, &iter);
     g_inhibit.iter_append_basic(&iter, 's', &app);
     g_inhibit.iter_append_basic(&iter, 's', &reason);
@@ -424,7 +424,7 @@ static int try_inhibit_gnome(uint32_t xid)
     if (msg == 0)
         return 0;
     dbus_iter_buf iter;
-    const char *app = "Halo 3: ODST", *reason = "Playing Halo 3: ODST";
+    const char *app = "ODST Reloaded", *reason = "Playing ODST Reloaded";
     uint32_t flags = 12u; // 4 = suspend | 8 = idle
     g_inhibit.iter_init_append(msg, &iter);
     g_inhibit.iter_append_basic(&iter, 's', &app);
@@ -3443,7 +3443,7 @@ int port_window_system(void)
 int port_window_open(const char *title, unsigned int width, unsigned int height)
 {
     if (title == 0 || strcmp(title, "Halo 3") == 0)
-        title = "Halo 3: ODST";
+        title = "ODST Reloaded";
 
     port_window_input_lock();
     if (g_wl.open || g_x.open) {

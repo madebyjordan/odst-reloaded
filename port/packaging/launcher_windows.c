@@ -1,4 +1,4 @@
-// Halo 3: ODST Native PC Port - Windows GUI Launcher & First-Run Setup (Halo3ODST.exe)
+// ODST Reloaded - Windows GUI Launcher & First-Run Setup (Halo3ODST.exe)
 //
 // Zero-dependency Win32 GUI (/subsystem:windows, x86_64):
 //   - Zero black console window when double-clicked or launched from Start Menu / Desktop
@@ -693,14 +693,14 @@ static void print_version(void) {
     char ver[128], abi[64], buf[512];
     WideCharToMultiByte(CP_UTF8, 0, g_cfg.local_version, -1, ver, sizeof(ver), NULL, NULL);
     WideCharToMultiByte(CP_UTF8, 0, g_cfg.shader_abi, -1, abi, sizeof(abi), NULL, NULL);
-    snprintf(buf, sizeof(buf), "Halo 3: ODST PC Port %s (Windows, shader ABI %s)\r\n",
+    snprintf(buf, sizeof(buf), "ODST Reloaded %s (Windows, shader ABI %s)\r\n",
              ver[0] ? ver : "unknown", abi[0] ? abi : "unknown");
     write_console_or_stdout(buf);
 }
 
 static void print_help(void) {
     static const char *help =
-        "Halo 3: ODST - Native 64-bit PC Port (Windows)\r\n"
+        "ODST Reloaded - native 64-bit PC port of Halo 3: ODST (Windows)\r\n"
         "\r\n"
         "Usage:\r\n"
         "  Halo3ODST.exe [C:\\path\\to\\Halo3ODST.iso | C:\\path\\to\\odst-disc] [options]\r\n"
@@ -1537,6 +1537,9 @@ static void update_button_states(void) {
 static void set_graphics_environment(void) {
     if (g_cfg.data_scoped) SetEnvironmentVariableW(L"ODST_DATA", g_cfg.data_dir);
     SetEnvironmentVariableW(L"ODST_DISC", g_cfg.disc_path);
+    // the release version, sent to Halo 3 Online so it can tell which build a player runs
+    SetEnvironmentVariableW(L"ODST_RELEASE_VERSION",
+        (g_cfg.local_version[0] && wcscmp(g_cfg.local_version, L"unknown") != 0) ? g_cfg.local_version : NULL);
     if (g_cfg.custom_shader_pack) {
         SetEnvironmentVariableW(L"ODST_SHADER_PACK", g_cfg.shader_pack);
     } else if (!g_cfg.original_shaders) {
@@ -1678,7 +1681,7 @@ static void release_buffers(void) {
 static void paint_static_labels(HDC dc) {
     label(dc, (UiRect){25, 22, 48, 48}, g_ui.font_small, COL_TEXT, L"ODST", LINE_TEXT | DT_CENTER);
     SetTextCharacterExtra(dc, s_px(3));
-    label(dc, (UiRect){88, 20, 280, 52}, g_ui.font_title, COL_TEXT, L"HALO 3: ODST", LINE_TEXT);
+    label(dc, (UiRect){88, 20, 280, 52}, g_ui.font_title, COL_TEXT, L"ODST RELOADED", LINE_TEXT);
     SetTextCharacterExtra(dc, 0);
     if (!g_ui.can_switch_version) {
         label(dc, (UiRect){284, 20, 492, 52}, g_ui.font_small, COL_TEXT_DIM, g_ui.version_tag, LINE_TEXT | DT_RIGHT);
@@ -2581,7 +2584,7 @@ static int run_setup_gui(HINSTANCE hInst, int auto_start) {
     int sx = (GetSystemMetrics(SM_CXSCREEN) - ww) / 2;
     int sy = (GetSystemMetrics(SM_CYSCREEN) - wh) / 2;
 
-    HWND hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, L"Halo3ODSTSetupWindow", L"Halo 3: ODST",
+    HWND hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, L"Halo3ODSTSetupWindow", L"ODST Reloaded",
                                 style, sx, sy, ww, wh, NULL, NULL, hInst, NULL);
     EnterCriticalSection(&g_ui.lock);
     g_ui.hwnd = hwnd;

@@ -22,12 +22,12 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName", "Halo 3: ODST PC Port"
-            VALUE "FileDescription", "Halo 3: ODST (Native PC Port)"
+            VALUE "CompanyName", "ODST Reloaded"
+            VALUE "FileDescription", "ODST Reloaded"
             VALUE "FileVersion", ODST_RC_VER_STR
             VALUE "InternalName", "Halo3ODST"
             VALUE "OriginalFilename", "Halo3ODST.exe"
-            VALUE "ProductName", "Halo 3: ODST PC Port"
+            VALUE "ProductName", "ODST Reloaded"
             VALUE "ProductVersion", ODST_RC_VER_STR
         END
     END
