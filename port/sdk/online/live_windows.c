@@ -24,6 +24,7 @@ PORT_HOST_IMPORT(void *, CreateFileA, 28,
 PORT_HOST_IMPORT(int, ReadFile, 20,
     (void *h, void *buf, unsigned long len, unsigned long *read_out, void *ov));
 PORT_HOST_IMPORT(int, GetFileSizeEx, 8, (void *h, long long *size));
+PORT_HOST_IMPORT(unsigned long, GetFileAttributesA, 4, (const char *path));
 
 typedef __UINTPTR_TYPE__ w_socket;
 #define W_INVALID_SOCKET (~(w_socket)0)
@@ -746,4 +747,84 @@ int live_host_make_directory(const char *path)
 int live_host_remove_file(const char *path)
 {
     return port_host_remove_file(path) == 0 ? 0 : -1;
+}
+
+// ---- the search for the other game's account files (live.c) ----
+
+typedef struct {
+    unsigned int attributes;
+    unsigned int times_and_size[8];
+    unsigned int reparse_tag; // dwReserved0
+    unsigned int reserved;
+    char name[260];
+    char alternate_name[14];
+} live_find_data; // WIN32_FIND_DATAA
+
+PORT_HOST_IMPORT(void *, FindFirstFileA, 8, (const char *name, live_find_data *data));
+PORT_HOST_IMPORT(int, FindNextFileA, 8, (void *handle, live_find_data *data));
+PORT_HOST_IMPORT(int, FindClose, 4, (void *handle));
+PORT_HOST_IMPORT(unsigned int, GetACP, 0, (void));
+PORT_HOST_IMPORT(int, MultiByteToWideChar, 24,
+    (unsigned int code_page, unsigned long flags, const char *text, int size, unsigned short *wide, int wide_size));
+PORT_HOST_IMPORT(int, WideCharToMultiByte, 32,
+    (unsigned int code_page, unsigned long flags, const unsigned short *wide, int wide_size, char *text, int size,
+        const char *default_char, int *used_default));
+
+int live_host_path_kind(const char *path)
+{
+    const unsigned long attributes = host_GetFileAttributesA(path);
+    if (attributes == 0xfffffffful)
+        return 0;
+    return attributes & 0x10ul ? LIVE_HOST_ENTRY_FOLDER : LIVE_HOST_ENTRY_FILE; // FILE_ATTRIBUTE_DIRECTORY
+}
+
+int live_host_list_directory(const char *path, int (*visit)(void *context, const char *name, int kind), void *context)
+{
+    char pattern[1024];
+    unsigned int len = 0;
+    while (path[len] != 0 && len + 3u < sizeof(pattern))
+        len++;
+    if (len == 0 || path[len] != 0)
+        return -1;
+    __builtin_memcpy(pattern, path, len);
+    if (pattern[len - 1] != '\\' && pattern[len - 1] != '/')
+        pattern[len++] = '\\';
+    pattern[len++] = '*';
+    pattern[len] = 0;
+    live_find_data entry;
+    void *find = host_FindFirstFileA(pattern, &entry);
+    if (find == (void *)(__INTPTR_TYPE__)-1)
+        return -1;
+    do {
+        if (entry.name[0] == '.' && (entry.name[1] == 0 || (entry.name[1] == '.' && entry.name[2] == 0)))
+            continue;
+        // FILE_ATTRIBUTE_REPARSE_POINT with a name-surrogate tag (a junction or symbolic link). OneDrive's cloud files
+        // are reparse points too, but their tags are not name surrogates: a Desktop kept in OneDrive is still searched.
+        int kind = entry.attributes & 0x10u ? LIVE_HOST_ENTRY_FOLDER : LIVE_HOST_ENTRY_FILE;
+        if ((entry.attributes & 0x400u) && (entry.reparse_tag & 0x20000000u))
+            kind = LIVE_HOST_ENTRY_LINK;
+        if (!visit(context, entry.name, kind))
+            break;
+    } while (host_FindNextFileA(find, &entry));
+    host_FindClose(find);
+    return 0;
+}
+
+int live_host_path_from_utf8(const char *utf8, char *out, unsigned int capacity)
+{
+    unsigned int len = 0, ascii = 1;
+    for (; utf8[len] != 0; len++)
+        ascii &= (unsigned char)utf8[len] < 0x80;
+    if (len >= capacity)
+        return 0;
+    if (ascii || host_GetACP() == 65001u) { // the same bytes in either
+        __builtin_memcpy(out, utf8, len + 1);
+        return 1;
+    }
+    // MB_ERR_INVALID_CHARS; then CP_ACP with WC_NO_BEST_FIT_CHARS, so a name the code page cannot spell is refused
+    // rather than turned into another name.
+    unsigned short wide[1024];
+    int used_default = 0;
+    return capacity <= 0x7fffffffu && host_MultiByteToWideChar(65001u, 0x8ul, utf8, -1, wide, 1024) > 0 &&
+        host_WideCharToMultiByte(0u, 0x400ul, wide, -1, out, (int)capacity, 0, &used_default) > 0 && !used_default;
 }

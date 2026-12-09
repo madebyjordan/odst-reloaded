@@ -64,6 +64,18 @@ int live_host_write_file(const char *path, const char *data, unsigned int size);
 int live_host_make_directory(const char *path);
 int live_host_remove_file(const char *path);
 
+// For the search for the other game's account files (live.c). What is at a path (followed if it is a link): a file,
+// a folder, or 0 when nothing is. Listing calls visit(context, name, kind) for each entry of a folder but . and ..,
+// until visit returns 0, with links (symbolic links, and on Windows junctions and other name-surrogate reparse
+// points, not OneDrive's cloud files) as LIVE_HOST_ENTRY_LINK, so the search never follows one: 0 when the folder
+// was listed, else -1.
+enum { LIVE_HOST_ENTRY_FILE = 1, LIVE_HOST_ENTRY_FOLDER = 2, LIVE_HOST_ENTRY_LINK = 3 };
+int live_host_path_kind(const char *path);
+int live_host_list_directory(const char *path, int (*visit)(void *context, const char *name, int kind), void *context);
+// A path written in UTF-8 (a line of a text file) as the file calls above take it (on Windows the ANSI code page):
+// 1, or 0 when it does not fit or cannot be written so.
+int live_host_path_from_utf8(const char *utf8, char *out, unsigned int capacity);
+
 #ifdef __cplusplus
 }
 #endif

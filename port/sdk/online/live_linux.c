@@ -7,6 +7,7 @@
 
 #include <arpa/inet.h>
 
+#include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -606,4 +607,47 @@ int live_host_make_directory(const char *path)
 int live_host_remove_file(const char *path)
 {
     return unlink(path) == 0 ? 0 : -1;
+}
+
+// ---- the search for the other game's account files (live.c) ----
+
+int live_host_path_kind(const char *path)
+{
+    struct stat info;
+    if (stat(path, &info) != 0)
+        return 0;
+    return S_ISDIR(info.st_mode) ? LIVE_HOST_ENTRY_FOLDER : LIVE_HOST_ENTRY_FILE;
+}
+
+int live_host_list_directory(const char *path, int (*visit)(void *context, const char *name, int kind), void *context)
+{
+    DIR *dir = opendir(path);
+    if (dir == 0)
+        return -1;
+    const int fd = dirfd(dir);
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != 0) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+            continue;
+        struct stat info;
+        if (fstatat(fd, entry->d_name, &info, AT_SYMLINK_NOFOLLOW) != 0)
+            continue;
+        const int kind = S_ISLNK(info.st_mode) ? LIVE_HOST_ENTRY_LINK
+            : S_ISDIR(info.st_mode)            ? LIVE_HOST_ENTRY_FOLDER
+            : S_ISREG(info.st_mode)            ? LIVE_HOST_ENTRY_FILE
+                                               : 0;
+        if (kind && !visit(context, entry->d_name, kind))
+            break;
+    }
+    closedir(dir);
+    return 0;
+}
+
+int live_host_path_from_utf8(const char *utf8, char *out, unsigned int capacity)
+{
+    const size_t len = strlen(utf8);
+    if (len >= capacity)
+        return 0;
+    memcpy(out, utf8, len + 1);
+    return 1;
 }

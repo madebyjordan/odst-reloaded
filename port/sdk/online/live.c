@@ -1703,6 +1703,245 @@ static void save_shared_account(const live_account *account, const char *asked)
         live_host_remove_file(path);
 }
 
+// ---- the other game's account files ----
+//
+// A shared copy (above) exists only once a game with that block has signed in with the account, so an account made
+// before it (Halo 3 Reloaded before v0.20.0) is still only in the folder of the copy that made it, which for a
+// portable copy is inside that copy, often under Downloads. A sign-in that finds neither its own account file nor a
+// shared copy therefore looks, read only, for the account files of either game where copies of the games keep them,
+// before it asks the server for a new account (which would say the name is taken). It takes a live_account*.json
+// whose gamertag (ignoring case) and server match, as it would a shared copy, and the sign-in then writes the shared
+// copy, so this runs once. Where it looks:
+//   - the installed games: Halo 3's data folder (halo3) and ODST's profiles folder (halo-profiles) in %LOCALAPPDATA%,
+//     on Linux in XDG_DATA_HOME or ~/.local/share and in each game's Flatpak data folder;
+//   - each Halo 3 data folder noted in halo3online\installs.txt (the Halo 3 launcher's; one UTF-8 path per line);
+//   - portable copies (folders with portable.txt, or ODST's halo3_odst.ini): beside this copy, and in Downloads,
+//     Desktop and Documents (OneDrive's too) up to 2 levels down; their account files are in data or userdata
+//     (Halo 3) or userdata\profiles (ODST).
+// Both games look in all of these (a player's other copies of the same game count too), so this block needs no word on
+// which game it is in. Links are never followed, each folder searched from the list above looks at no more than
+// LIVE_FIND_ENTRIES entries, and a gamertag found nowhere is not looked for again until the game restarts (sign-ins
+// retry while the server is out of reach). Inside a Flatpak nothing here is in reach (only the shared folder is), so
+// it looks nowhere. Keep this block the same in both games.
+#define LIVE_FIND_ENTRIES 2000u
+
+typedef struct {
+    const char *names[2]; // the gamertags looked for (the second may be 0)
+    live_account *account;
+    int found;
+    unsigned int budget; // entries the current search may still look at
+} account_search;
+
+typedef struct {
+    account_search *search;
+    const char *dir;
+    unsigned int depth;
+} account_search_folder;
+
+// `dir`, a separator and `name` into `out` (LIVE_ACCOUNT_PATH_MAX bytes): 0 when that does not fit.
+static int found_path(char *out, const char *dir, const char *name)
+{
+    sbuf p;
+    sb_init(&p, out, LIVE_ACCOUNT_PATH_MAX);
+    sb_str(&p, dir);
+    if (p.len == 0)
+        return 0;
+    if (out[p.len - 1] != '/' && out[p.len - 1] != PORT_HOST_SEPARATOR)
+        sb_char(&p, PORT_HOST_SEPARATOR);
+    sb_str(&p, name);
+    return p.len < p.cap - 1;
+}
+
+static int search_account_file(void *context, const char *name, int kind)
+{
+    const account_search_folder *folder = (const account_search_folder *)context;
+    account_search *s = folder->search;
+    if (s->found || !s->budget)
+        return 0;
+    s->budget--;
+    const unsigned int n = str_len(name);
+    char path[LIVE_ACCOUNT_PATH_MAX];
+    live_account saved;
+    if (kind != LIVE_HOST_ENTRY_FILE || n < sizeof("live_account.json") - 1 || !str_eq_ci_n(name, "live_account", 12) ||
+        !str_eq_ci_n(name + n - 5, ".json", 5) || !found_path(path, folder->dir, name) || !read_account(path, &saved))
+        return 1;
+    for (unsigned int i = 0; i < 2; i++) {
+        if (s->names[i] && same_text_ci(saved.gamertag, s->names[i])) {
+            *s->account = saved;
+            s->found = 1;
+            live_log2("account found in ", path);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void search_account_folder(account_search *s, const char *dir)
+{
+    account_search_folder folder = { s, dir, 0 };
+    if (!s->found && s->budget)
+        live_host_list_directory(dir, search_account_file, &folder);
+}
+
+// A folder that is a portable copy: the folders it keeps account files in.
+static void search_copy(account_search *s, const char *copy)
+{
+    char path[LIVE_ACCOUNT_PATH_MAX], profiles[LIVE_ACCOUNT_PATH_MAX];
+    if (s->budget < 2)
+        return;
+    s->budget -= 2;
+    if (!(found_path(path, copy, "portable.txt") && live_host_path_kind(path) == LIVE_HOST_ENTRY_FILE) &&
+        !(found_path(path, copy, "halo3_odst.ini") && live_host_path_kind(path) == LIVE_HOST_ENTRY_FILE))
+        return;
+    if (found_path(path, copy, "data"))
+        search_account_folder(s, path);
+    if (found_path(path, copy, "userdata")) {
+        search_account_folder(s, path);
+        if (found_path(profiles, path, "profiles"))
+            search_account_folder(s, profiles);
+    }
+}
+
+static void search_copies_under(account_search *s, const char *dir, unsigned int depth);
+
+static int search_copies_entry(void *context, const char *name, int kind)
+{
+    const account_search_folder *folder = (const account_search_folder *)context;
+    account_search *s = folder->search;
+    if (s->found || !s->budget)
+        return 0;
+    s->budget--;
+    char path[LIVE_ACCOUNT_PATH_MAX];
+    if (kind == LIVE_HOST_ENTRY_FOLDER && name[0] != '.' && found_path(path, folder->dir, name)) {
+        search_copy(s, path);
+        if (folder->depth > 1)
+            search_copies_under(s, path, folder->depth - 1);
+    }
+    return !s->found && s->budget;
+}
+
+// The portable copies in `dir` and, for a depth of 2, in its folders too.
+static void search_copies_under(account_search *s, const char *dir, unsigned int depth)
+{
+    account_search_folder folder = { s, dir, depth };
+    if (!s->found && s->budget)
+        live_host_list_directory(dir, search_copies_entry, &folder);
+}
+
+static void search_account_folder_in(account_search *s, const char *base, const char *sub, const char *leaf)
+{
+    char path[LIVE_ACCOUNT_PATH_MAX], at[LIVE_ACCOUNT_PATH_MAX];
+    at[0] = 0;
+    if (!base || !base[0] || !found_path(path, base, sub) || (leaf && !found_path(at, path, leaf)))
+        return;
+    s->budget = LIVE_FIND_ENTRIES;
+    search_account_folder(s, leaf ? at : path);
+}
+
+static void search_copies_in(account_search *s, const char *base, const char *sub, const char *skip)
+{
+    char path[LIVE_ACCOUNT_PATH_MAX];
+    if (!base || !base[0] || !found_path(path, base, sub) || (skip && same_text_ci(path, skip)))
+        return;
+    s->budget = LIVE_FIND_ENTRIES;
+    search_copies_under(s, path, 2);
+}
+
+// The account of `name`, or of `other` when that is not 0, from the account files of either game (above): 1 when
+// found, with *account set.
+static int find_account_elsewhere(const char *name, const char *other, live_account *account)
+{
+    static char missed[64];
+    char key[64];
+    sbuf k;
+    sb_init(&k, key, sizeof(key));
+    sb_str(&k, name);
+    sb_char(&k, '/');
+    sb_str(&k, other);
+    live_host_lock();
+    const int known = same_text_ci(missed, key);
+    live_host_unlock();
+    if (known)
+        return 0;
+    account_search s = { { name, other }, account, 0, 0 };
+    char path[LIVE_ACCOUNT_PATH_MAX], text[8192];
+#ifdef _WIN32
+    const char *data = lan_host_getenv("LOCALAPPDATA");
+    if (!data || !data[0])
+        data = lan_host_getenv("APPDATA");
+    const char *home = lan_host_getenv("USERPROFILE");
+    search_account_folder_in(&s, data, "halo3", 0);
+    search_account_folder_in(&s, data, "halo-profiles", 0);
+#else
+    const char *flatpak = lan_host_getenv("FLATPAK_ID");
+    if (flatpak && flatpak[0])
+        return 0;
+    const char *home = lan_host_getenv("HOME");
+    const char *data = lan_host_getenv("XDG_DATA_HOME");
+    char local_share[LIVE_ACCOUNT_PATH_MAX], flatpak_data[LIVE_ACCOUNT_PATH_MAX];
+    if ((!data || !data[0]) && home && home[0] && found_path(local_share, home, ".local/share"))
+        data = local_share;
+    search_account_folder_in(&s, data, "halo3", 0);
+    search_account_folder_in(&s, data, "halo-profiles", 0);
+    if (home && home[0] && found_path(flatpak_data, home, ".var/app")) {
+        search_account_folder_in(&s, flatpak_data, "io.github.summers_aaron.Halo3/data", "halo3");
+        search_account_folder_in(&s, flatpak_data, "io.github.summers_aaron.Halo3ODST/data", "halo-profiles");
+    }
+#endif
+    // The Halo 3 launcher's list of its copies' data folders.
+    if (!s.found && data && data[0] && found_path(text, data, "halo3online") &&
+        found_path(path, text, "installs.txt") && live_host_read_file(path, text, sizeof(text)) > 0) {
+        for (char *line = text; *line && !s.found;) {
+            char *end = line;
+            while (*end && *end != '\r' && *end != '\n')
+                end++;
+            const char next = *end;
+            *end = 0;
+            if (line[0] && live_host_path_from_utf8(line, path, sizeof(path))) {
+                s.budget = LIVE_FIND_ENTRIES;
+                search_account_folder(&s, path);
+            }
+            line = next ? end + 1 : end;
+        }
+    }
+    // The copies beside this one: the folder holding this copy's folder (the executable's, or the one above a bin
+    // folder).
+    char beside[LIVE_ACCOUNT_PATH_MAX];
+    beside[0] = 0;
+    if (!s.found && port_host_executable_directory(beside, sizeof(beside))) {
+        for (unsigned int cut = 0; cut < 2; cut++) {
+            unsigned int n = str_len(beside);
+            while (n > 0 && beside[n - 1] != '/' && beside[n - 1] != PORT_HOST_SEPARATOR)
+                n--;
+            if (cut == 0 && !same_text_ci(beside + n, "bin"))
+                continue; // the executable is in the copy's own folder
+            beside[n > 0 ? n - 1 : 0] = 0;
+        }
+        // Not a whole drive (C:) or the root folder, which would be a long walk.
+        if (str_len(beside) > 2 && !(beside[1] == ':' && beside[2] == 0)) {
+            s.budget = LIVE_FIND_ENTRIES;
+            search_copies_under(&s, beside, 2);
+        } else {
+            beside[0] = 0;
+        }
+    }
+    search_copies_in(&s, home, "Downloads", beside);
+    search_copies_in(&s, home, "Desktop", beside);
+    search_copies_in(&s, home, "Documents", beside);
+#ifdef _WIN32
+    // A Desktop and Documents kept in OneDrive.
+    const char *onedrive = lan_host_getenv("OneDrive");
+    search_copies_in(&s, onedrive, "Desktop", beside);
+    search_copies_in(&s, onedrive, "Documents", beside);
+#endif
+    if (!s.found) {
+        live_host_lock();
+        __builtin_memcpy(missed, key, sizeof(key));
+        live_host_unlock();
+    }
+    return s.found;
+}
+
 static void auth_detail(port_live_auth_result *result, port_live_auth_status status, const char *detail)
 {
     sbuf b;
@@ -1835,9 +2074,11 @@ static void sign_in_account(const char *path, const char *profile, const char *r
                 name = account->gamertag;
             }
         }
-        // The other game's copy (accounts shared with the other game, above).
+        // The other game's copy (accounts shared with the other game, above), or with none yet, its own account file
+        // (the other game's account files, above).
+        const char *other = scoped && !same_text_ci(profile, requested) ? profile : 0;
         if (!account->token[0] && (read_shared_account(requested, account) ||
-                (scoped && !same_text_ci(profile, requested) && read_shared_account(profile, account))))
+                (other && read_shared_account(other, account)) || find_account_elsewhere(requested, other, account)))
             name = account->gamertag;
     }
 
