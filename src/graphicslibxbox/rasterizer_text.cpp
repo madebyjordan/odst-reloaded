@@ -1381,6 +1381,29 @@ extern "C" long rasterizer_text_allocate_and_upload_glyph(
 
 // @rdata 0x8202251c
 static const float k_rasterizer_text_zero = 0.0f;
+#if !defined(_XBOX) || defined(__clang__)
+// An HD glyph is drawn at the screen's pixel size. On whole pixels at one texel to a pixel, filtering leaves it as sharp
+// as it was drawn; between pixels, every edge would spread across two. `corners` are in render target pixels.
+static void rasterizer_text_snap_hd_glyph(rasterizer_vertex_screen *corners, const real_rectangle2d &uv)
+{
+    float texels_x, texels_y;
+    port_ui_hd_atlas_texels(&uv, &texels_x, &texels_y);
+    float width = corners[1].x - corners[0].x;
+    float height = corners[3].y - corners[0].y;
+    // A glyph stretched further than its rounding (another aspect ratio) keeps its size.
+    if (fabsf(width - texels_x) <= 1.0f)
+        width = texels_x;
+    if (fabsf(height - texels_y) <= 1.0f)
+        height = texels_y;
+    const float x = floorf(corners[0].x + 0.5f);
+    const float y = floorf(corners[0].y + 0.5f);
+    corners[0].x = corners[3].x = x;
+    corners[1].x = corners[2].x = x + width;
+    corners[0].y = corners[1].y = y;
+    corners[2].y = corners[3].y = y + height;
+}
+#endif
+
 static __forceinline real_vector2d rasterizer_text_get_aspect_ratio_scaling()
 {
     calculate_aspect_ratio_scaling();
@@ -1500,6 +1523,10 @@ bool c_rasterizer_draw_string::render_glyphs_with_color_and_offset(c_font_cache 
             }
 #endif
             rasterizer_scale_screen_vertices(corners, 4, &render_scale);
+#if !defined(_XBOX) || defined(__clang__)
+            if (hd_texture && sine_rotation == k_rasterizer_text_zero)
+                rasterizer_text_snap_hd_glyph(corners, hd_uv);
+#endif
             float x_scale = inv_width * 2.0f;
             float y_scale = inv_height * 2.0f;
             float x_offset = (float)(double)window_x0 * inv_width * -2.0f;

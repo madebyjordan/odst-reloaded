@@ -2548,6 +2548,12 @@ D3DTexture *port_ui_hd_text_glyph(e_port_hd_font_family family, int strike_size,
     return g_hd_atlas.texture;
 }
 
+void port_ui_hd_atlas_texels(const real_rectangle2d *uv, float *width, float *height)
+{
+    *width = (uv->x1 - uv->x0) * k_hd_atlas_width;
+    *height = (uv->y1 - uv->y0) * k_hd_atlas_height;
+}
+
 D3DTexture *port_ui_hd_keycap_glyph(unsigned int character, unsigned int width, unsigned int height, real_rectangle2d *uv)
 {
     if (!g_hd_atlas.texture)

@@ -25,6 +25,8 @@ D3DTexture *port_hd_place_glyph(int slot, float screen_scale, real_rectangle2d *
 void port_ui_hd_text_reserve_atlases();
 D3DTexture *port_ui_hd_text_glyph(e_port_hd_font_family family, int strike_size, unsigned int pixel_height, unsigned int codepoint,
     s_port_ui_hd_glyph *out_glyph, real_rectangle2d *uv);
+// The size in atlas texels of `uv`, a piece of the HD glyph atlas.
+void port_ui_hd_atlas_texels(const real_rectangle2d *uv, float *width, float *height);
 // A keyboard and mouse prompt keycap (keycap.h) drawn whole at width x height pixels, from the HD glyph atlas.
 D3DTexture *port_ui_hd_keycap_glyph(unsigned int character, unsigned int width, unsigned int height, real_rectangle2d *uv);
 
