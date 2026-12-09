@@ -1613,6 +1613,91 @@ static int save_account_file(const char *path, const live_account *account)
     return live_host_write_file(path, buf, s.len);
 }
 
+// ---- accounts shared with the other game ----
+//
+// Halo 3 Reloaded and ODST Reloaded sign in to the same server with the same accounts, but each keeps its account
+// files in its own data folder, and a portable copy keeps them inside its own folder, out of the other game's sight.
+// So each also keeps a copy of every account it signs in with in one folder per user that both read:
+// %LOCALAPPDATA%\halo3online\accounts on Windows, ~/.local/share/halo3online/accounts on Linux (the host's, from
+// inside a Flatpak too: both bundles may write there). A sign-in with no account file of its own takes the copy whose
+// gamertag and server match before it asks the server for a new account, so a gamertag made in one game is not
+// "taken" in the other. HALO_ONLINE_ACCOUNTS names another folder (tests). The files are named as the per-profile
+// account files (live_account.<gamertag>.<hash of gamertag and server>.json). Keep this block the same in both games.
+static int shared_accounts_directory(char *out, unsigned int capacity, int create)
+{
+    sbuf p;
+    sb_init(&p, out, capacity);
+    const char *chosen = lan_host_getenv("HALO_ONLINE_ACCOUNTS");
+    if (chosen && chosen[0]) {
+        sb_str(&p, chosen);
+        return p.len < p.cap - 1 && (!create || live_host_make_directory(out) == 0);
+    }
+#ifdef _WIN32
+    const char *base = lan_host_getenv("LOCALAPPDATA");
+    if (!base || !base[0])
+        base = lan_host_getenv("APPDATA");
+    if (!base || !base[0])
+        return 0;
+    sb_str(&p, base);
+    sb_str(&p, "\\halo3online");
+#else
+    // Inside a Flatpak XDG_DATA_HOME is the app's own folder; the shared one is the host's (HOST_XDG_DATA_HOME).
+    const char *flatpak = lan_host_getenv("FLATPAK_ID");
+    const char *xdg = lan_host_getenv(flatpak && flatpak[0] ? "HOST_XDG_DATA_HOME" : "XDG_DATA_HOME");
+    if (xdg && xdg[0]) {
+        sb_str(&p, xdg);
+    } else {
+        const char *home = lan_host_getenv("HOME");
+        if (!home || !home[0])
+            return 0;
+        sb_str(&p, home);
+        sb_str(&p, "/.local/share");
+    }
+    sb_str(&p, "/halo3online");
+#endif
+    if (p.len + 10 >= p.cap || (create && live_host_make_directory(out) != 0))
+        return 0;
+#ifdef _WIN32
+    sb_str(&p, "\\accounts");
+#else
+    sb_str(&p, "/accounts");
+#endif
+    return p.len < p.cap - 1 && (!create || live_host_make_directory(out) == 0);
+}
+
+static int shared_account_path(const char *gamertag, char *out, int create)
+{
+    char root[LIVE_ACCOUNT_PATH_MAX];
+    out[0] = 0;
+    if (!gamertag[0] || !shared_accounts_directory(root, sizeof(root), create))
+        return 0;
+    profile_account_path_at(root, gamertag, g_live.server_origin, out);
+    return out[0] != 0;
+}
+
+static int read_shared_account(const char *gamertag, live_account *account)
+{
+    char path[LIVE_ACCOUNT_PATH_MAX];
+    live_account saved;
+    if (!shared_account_path(gamertag, path, 0) || !read_account(path, &saved) || !same_text_ci(saved.gamertag, gamertag))
+        return 0;
+    *account = saved;
+    return 1;
+}
+
+// After a sign-in, the account under the name the server gave it. When the server answered the name the game asked
+// with by another (an owner's rename), a copy under the asked name is this account's old name and goes.
+static void save_shared_account(const live_account *account, const char *asked)
+{
+    char path[LIVE_ACCOUNT_PATH_MAX];
+    if (shared_account_path(account->gamertag, path, 1))
+        save_account_file(path, account);
+    live_account old;
+    if (!same_text_ci(asked, account->gamertag) && shared_account_path(asked, path, 0) && read_account(path, &old) &&
+        old.xuid == account->xuid)
+        live_host_remove_file(path);
+}
+
 static void auth_detail(port_live_auth_result *result, port_live_auth_status status, const char *detail)
 {
     sbuf b;
@@ -1745,6 +1830,10 @@ static void sign_in_account(const char *path, const char *profile, const char *r
                 name = account->gamertag;
             }
         }
+        // The other game's copy (accounts shared with the other game, above).
+        if (!account->token[0] && (read_shared_account(requested, account) ||
+                (scoped && !same_text_ci(profile, requested) && read_shared_account(profile, account))))
+            name = account->gamertag;
     }
 
     if (account->token[0] && !valid_account_token(account->token)) {
@@ -1792,7 +1881,12 @@ static void sign_in_account(const char *path, const char *profile, const char *r
         sb_str(&detail, " was taken)");
     }
     sb_char(&detail, '.');
+    char asked[sizeof(account->gamertag)]; // `name` may be the saved account's, which the reply replaces
+    sbuf a;
+    sb_init(&a, asked, sizeof(asked));
+    sb_str(&a, name);
     *account = reply;
+    save_shared_account(account, asked);
 }
 
 static int snapshot_account_locked(unsigned int user_index, live_account *account)

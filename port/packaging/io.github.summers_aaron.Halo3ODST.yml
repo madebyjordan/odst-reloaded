@@ -16,6 +16,8 @@ finish-args:
   - --device=all
   - --share=network
   - --talk-name=org.freedesktop.portal.Desktop
+  # Sign-ins shared with the other game (Halo 3 Reloaded / ODST Reloaded): port/sdk/online/live.c
+  - --filesystem=xdg-data/halo3online:create
   - --env=ODST_VULKAN=1
   - --env=PORT_STUB_CONTINUE=1
 modules:

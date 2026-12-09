@@ -737,3 +737,13 @@ int live_host_write_file(const char *path, const char *data, unsigned int size)
 {
     return port_host_write_file_atomic(path, data, size) == 0 ? (int)size : -1;
 }
+
+int live_host_make_directory(const char *path)
+{
+    return port_host_make_directories(path) == 0 ? 0 : -1;
+}
+
+int live_host_remove_file(const char *path)
+{
+    return port_host_remove_file(path) == 0 ? 0 : -1;
+}

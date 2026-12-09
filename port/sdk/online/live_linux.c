@@ -593,3 +593,17 @@ int live_host_write_file(const char *path, const char *data, unsigned int size)
     unlink(temporary);
     return -1;
 }
+
+int live_host_make_directory(const char *path)
+{
+    if (mkdir(path, 0700) == 0)
+        return 0;
+    const int error = errno;
+    struct stat info;
+    return error == EEXIST && stat(path, &info) == 0 && S_ISDIR(info.st_mode) ? 0 : -1;
+}
+
+int live_host_remove_file(const char *path)
+{
+    return unlink(path) == 0 ? 0 : -1;
+}

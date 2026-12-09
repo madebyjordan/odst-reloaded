@@ -60,6 +60,9 @@ void live_host_sleep_ms(unsigned int ms);
 // Simple whole-file read/write for persisting the Live account token (returns bytes read/written or -1).
 int live_host_read_file(const char *path, char *buffer, unsigned int capacity);
 int live_host_write_file(const char *path, const char *data, unsigned int size);
+// Makes one directory (its parent must exist): 0 when it is there afterwards, else -1. Removes a file: 0 or -1.
+int live_host_make_directory(const char *path);
+int live_host_remove_file(const char *path);
 
 #ifdef __cplusplus
 }
