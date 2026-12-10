@@ -4,6 +4,13 @@ Play **Halo 3: ODST** (Xbox 360 Campaign Disc 1, Title ID `4D530877`) natively o
 
 ODST Reloaded is built on [summers-aaron/halo-3-odst](https://github.com/summers-aaron/halo-3-odst). Players on that port can matchmake with ODST Reloaded players too: see [halo3online.net/connect](https://halo3online.net/connect).
 
+News, downloads and service records are on **[halo3online.net](https://halo3online.net)**. Chat with other players, find games and get help on our **[Discord](https://discord.gg/zyjndTeGp)**, shared with Halo 3 Reloaded.
+
+<p align="center">
+  <a href="https://discord.gg/zyjndTeGp"><img src="https://img.shields.io/discord/1576359673190154441?label=Discord&amp;logo=discord&amp;logoColor=white&amp;color=5865F2" alt="Discord: people online"></a>
+  <a href="https://halo3online.net"><img src="https://img.shields.io/badge/website-halo3online.net-608cac" alt="Website: halo3online.net"></a>
+</p>
+
 > **Assets required:** This repository contains **no copyrighted game assets**, retail maps, Bink videos, shaders, or Xbox SDK files. You must supply your own legal retail Xbox 360 copy of *Halo 3: ODST* (Campaign Disc 1 ISO or extracted disc directory).
 
 ---
