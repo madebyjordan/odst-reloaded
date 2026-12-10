@@ -1148,11 +1148,10 @@ static bool rasterizer_text_hd_character(unsigned long codepoint)
         codepoint != 0x2610 && codepoint != 0x2611;
 }
 
-// The game sets its Conduit strikes with open letter-spacing: on average about 75/1000 em more than the font's own
-// advances. HD text keeps that tracking, so a line is as long as the game drew it.
+// HD text keeps the game's tracking, so a line is as long as the game drew it.
 static float rasterizer_text_hd_tracking(e_port_hd_font_family family)
 {
-    return family == PORT_HD_FONT_CONDUIT ? 0.075f : 0.0f;
+    return family == PORT_HD_FONT_CONDUIT ? k_port_hd_conduit_tracking : 0.0f;
 }
 
 bool port_hd_text_spacing(const s_font_header *header, unsigned long previous, unsigned long character,

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Draw a transparent menu keycap. Labels are outlined so exports need no installed font.
 
-The keycap matches the menus: a square-cornered tan frame over a faint tan fill, with the key's name in capitals in the
-menus' Conduit face. port_ui_hd_keycap_glyph (port/probe/extra/guide_ingame_ui.cpp) draws the same design at the
+The keycap matches the menus: a square-cornered frame in the HUD's gold over a faint gold fill, with the key's name in
+capitals in the menus' Conduit face, spaced as the menus space it. port_ui_hd_keycap_glyph (port/probe/extra/guide_ingame_ui.cpp) draws the same design at the
 screen's resolution when HD Assets is on; these baked strikes are the fallback, and their widths lay out both.
 """
 import argparse
@@ -16,13 +16,15 @@ from fontTools.ttLib import TTFont
 
 FONT = Path(__file__).resolve().parents[1] / "data/fonts/halo3.otf"
 # Shared with port_ui_hd_keycap_glyph: a 28 unit tall key, a 14 unit cap height, 6 units of padding each side, a
-# frame of 1 unit, and a fill of the frame's color at 20%.
+# frame of 1 unit, and a fill of the frame's color at 20%. The color shows as the HUD's gold, (234, 204, 103), on
+# screen. The legend is kerned and tracked like the menus' Conduit text (k_port_hd_conduit_tracking, an em fraction).
 HEIGHT = 28
 CAP = 14
 PADDING = 6
 FRAME = 1
-COLOR = "#d9c590"
+COLOR = "#edd778"
 FILL_OPACITY = 0.2
+TRACKING = 0.075
 
 
 @lru_cache
@@ -42,14 +44,21 @@ def keycap(label):
     font = typeface()
     glyphs = font.getGlyphSet()
     cmap = font.getBestCmap()
+    kerning = font["kern"].kernTables[0].kernTable if "kern" in font else {}
+    tracking = TRACKING * font["head"].unitsPerEm
     paths = []
     left = float("inf")
     right = float("-inf")
     advance = 0
+    previous = None
     for char in text:
         if ord(char) not in cmap:
             raise ValueError(f"Missing font outline for {char!r}")
-        glyph = glyphs[cmap[ord(char)]]
+        name = cmap[ord(char)]
+        if previous:
+            advance += kerning.get((previous, name), 0)
+        previous = name
+        glyph = glyphs[name]
         outline = SVGPathPen(glyphs)
         glyph.draw(outline)
         bounds = BoundsPen(glyphs)
@@ -58,7 +67,7 @@ def keycap(label):
             x0, _, x1, _ = bounds.bounds
             left, right = min(left, advance + x0), max(right, advance + x1)
             paths.append(f'<path transform="translate({advance})" d="{outline.getCommands()}"/>')
-        advance += glyph.width
+        advance += glyph.width + tracking
     scale = CAP / font["OS/2"].sCapHeight
     width = max(HEIGHT, round((right - left) * scale + 2 * PADDING))
     x = (width - (right + left) * scale) / 2

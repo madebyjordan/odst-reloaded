@@ -16,6 +16,9 @@ struct s_port_ui_hd_glyph
 
 // HD glyphs are drawn at a pen position to a quarter of a pixel.
 const int k_port_hd_pen_phases = 4;
+// The game sets its Conduit strikes with open letter-spacing: on average about 75/1000 em more than the font's own
+// advances. HD text and key prompt legends keep that tracking.
+const float k_port_hd_conduit_tracking = 0.075f;
 
 // The HD font's spacing for a character of a strike, in the strike's pixels: the advance from its pen to the next pen,
 // and the kerning from the previous character's.

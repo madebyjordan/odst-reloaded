@@ -888,10 +888,11 @@ static const s_hd_atlas_glyph *hd_atlas_glyph(s_hd_atlas &atlas, bool sdf, e_por
 }
 
 // A keyboard and mouse prompt (keycap.h) at an exact pixel size: port/tools/generate_keycap.py's design drawn at the
-// screen's resolution, a tan frame over a faint tan fill with the key's name in capitals in Conduit.
+// screen's resolution, a gold frame over a faint gold fill with the key's name in capitals in Conduit.
 const int k_keycap_max_width = 1023;
 const int k_keycap_max_legend = 16;
-const float k_keycap_color[3] = { 0xd9 / 255.0f, 0xc5 / 255.0f, 0x90 / 255.0f };
+// The HUD's gold: it shows as the HUD's (234, 204, 103) on screen.
+const float k_keycap_color[3] = { 0xed / 255.0f, 0xd7 / 255.0f, 0x78 / 255.0f };
 const float k_keycap_cap_height = 0.5f;    // of the key's height (14 of 28)
 const float k_keycap_frame = 0.025f;       // of the key's height, at least a pixel
 const float k_keycap_fill_opacity = 0.2f;
@@ -928,7 +929,7 @@ static const s_hd_atlas_glyph *hd_atlas_keycap(s_hd_atlas &atlas, unsigned int c
     if (!entry || found)
         return entry;
 
-    // The legend in the font's own spacing, its ink centered on the key and its cap height centered on the key.
+    // The legend spaced as the menus' text is, its ink centered on the key and its cap height centered on the key.
     static uint8_t legend[k_keycap_max_width * k_hd_max_pixel_height];
     static uint8_t coverage[4 * k_hd_max_pixel_height * k_hd_max_pixel_height];
     memset(legend, 0, (size_t)width * height);
@@ -944,7 +945,7 @@ static const s_hd_atlas_glyph *hd_atlas_keycap(s_hd_atlas &atlas, unsigned int c
         pens[count] = pen;
         float advance = 0.0f;
         port_hd_font_advance(PORT_HD_FONT_CONDUIT, code, &advance);
-        pen += advance * ppem;
+        pen += (advance + k_port_hd_conduit_tracking) * ppem;
         s_port_hd_glyph glyph;
         int x;
         if (keycap_legend_glyph(ppem, pens[count], code, &glyph, &x, coverage, sizeof(coverage))) {

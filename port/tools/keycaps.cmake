@@ -4,7 +4,7 @@ add_custom_command(
   OUTPUT "${keycap_dir}/keycaps.inc" "${keycap_dir}/keycaps.bin"
   COMMAND "${KEYCAP_PYTHON}" -B "${HALO3_PORT}/tools/pack_keycaps.py" "${keycap_dir}"
   DEPENDS "${HALO3_PORT}/tools/pack_keycaps.py" "${HALO3_PORT}/tools/generate_keycap.py"
-          "${HALO3_PORT}/data/fonts/halo3_tvnord.otf"
+          "${HALO3_PORT}/data/fonts/halo3.otf"
   COMMENT "Generating keyboard and mouse prompt glyphs"
   VERBATIM)
 set_source_files_properties("${HALO3_PORT}/sdk/input/keycap.c" PROPERTIES
