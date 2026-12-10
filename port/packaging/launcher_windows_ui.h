@@ -9,7 +9,8 @@
 //   ready - "Play" with the version under it, what has been added, a row of maintenance links, and the
 //           "Xbox 360 shaders" and "Skip launcher" boxes in the bottom corners
 //   notes - what is new in a version that is waiting to be installed
-// Every screen has the same top row: the gamertag on the left, the title, and "Check for update" on the right.
+// Every screen has the same top row: the gamertag on the left, the title, and "Check for update" on the right,
+// with the Version box under it (Release or Beta).
 // Positions and sizes below are for a 1280 x 720 window at 100% display scale; ui_px() scales them.
 
 #include <math.h>
@@ -48,7 +49,7 @@
 #define COL_UPDATE_TEXT RGB(0, 0, 0)
 
 enum { SCREEN_START, SCREEN_WORK, SCREEN_READY, SCREEN_NOTES };
-enum { WIDGET_CARD, WIDGET_LINK, WIDGET_CHECK, WIDGET_EDIT, WIDGET_STATUS, WIDGET_BUTTON, WIDGET_BOX };
+enum { WIDGET_CARD, WIDGET_LINK, WIDGET_CHECK, WIDGET_EDIT, WIDGET_STATUS, WIDGET_BUTTON, WIDGET_BOX, WIDGET_SELECT };
 
 typedef struct {
     int id, kind;
@@ -544,6 +545,8 @@ static Widget *add_box(int id, double x0, const wchar_t *label, const wchar_t *h
     return box;
 }
 
+static const Widget *find_widget(int id);
+
 static void ui_layout(void) {
     static wchar_t update_hint[160];
     int screen = ui_screen();
@@ -636,6 +639,17 @@ static void ui_layout(void) {
         double w = text_width(g_ui.font_small, label);
         add_widget(IDC_LNK_UPDATE, WIDGET_LINK, UI_RIGHT - w, UI_TOP_Y - 12, UI_RIGHT, UI_TOP_Y + 12, label,
                    L"Look for a newer version of ODST Reloaded.")->passive = g_ui.update_check != 0 || ui_starting();
+    }
+
+    // The Version box, under those (left of "What's new" when that is there): the releases, or the beta.
+    if (g_ui.can_update && screen != SCREEN_NOTES) {
+        const Widget *notes = find_widget(IDC_LNK_NOTES);
+        const wchar_t *choice = follows_beta() ? L"Beta" : L"Release";
+        double x1 = notes ? notes->x0 - 18 : UI_RIGHT, x0 = x1 - text_width(g_ui.font_small, choice) - 36;
+        add_widget(IDC_SEL_VERSION, WIDGET_SELECT, x0, UI_SUB_Y - 12, x1, UI_SUB_Y + 12, choice,
+                   follows_beta() ? L"This PC follows the beta. Choose Release to go back to the released version."
+                                  : L"Choose Beta to try what comes next, before it is released. Anyone can.")
+            ->passive = ui_starting();
     }
 }
 
@@ -746,6 +760,18 @@ static void widget_shapes(const Widget *w) {
         stroke(head, 3, 0, COL_UPDATE_TEXT, 1.0, (float)(1.9 * g_ui.scale));
         break;
     }
+    case WIDGET_SELECT: {
+        // A small box with what is chosen, and a mark at its right end showing that it opens.
+        int n = cut_box(p, w->x0, w->y0, w->x1, w->y1, 6);
+        double ax = w->x1 - 14;
+        UiPoint mark[3] = { { (float)((ax - 4.5) * g_ui.scale), (float)((cy - 2) * g_ui.scale) },
+                            { (float)(ax * g_ui.scale), (float)((cy + 2.5) * g_ui.scale) },
+                            { (float)((ax + 4.5) * g_ui.scale), (float)((cy - 2) * g_ui.scale) } };
+        if (down) fill(p, n, COL_LABEL, 0.14);
+        stroke(p, n, 1, w->passive ? COL_DIM : hot ? COL_BRIGHT : COL_OUTLINE, 1.0, line);
+        stroke(mark, 3, 0, w->passive ? COL_DIM : hot ? COL_TEXT : COL_TITLE, 1.0, (float)(1.4 * g_ui.scale));
+        break;
+    }
     default:
         break;
     }
@@ -787,6 +813,10 @@ static void widget_text(HDC dc, const Widget *w) {
         break;
     case WIDGET_BUTTON:
         draw_text(dc, g_ui.font_small, COL_UPDATE_TEXT, w->label, w->x0 + 10, w->y0, w->x1 - 28, w->y1, DT_LEFT);
+        break;
+    case WIDGET_SELECT:
+        draw_text(dc, g_ui.font_small, w->passive ? COL_DIM : hot ? COL_TEXT : COL_TITLE, w->label, w->x0 + 10, w->y0,
+                  w->x1 - 24, w->y1, DT_LEFT);
         break;
     }
 }
@@ -1015,6 +1045,41 @@ static void start_update_check(int asked) {
 }
 
 static int end_name_edit(int keep);
+
+// The Version box opens a list of what this copy can follow.
+static void show_version_menu(HWND hwnd) {
+    const Widget *box = find_widget(IDC_SEL_VERSION);
+    HMENU menu = box ? CreatePopupMenu() : NULL;
+    if (!menu) return;
+    AppendMenuW(menu, MF_STRING | (follows_beta() ? 0 : MF_CHECKED), IDM_CHAN_RELEASE, L"Release");
+    AppendMenuW(menu, MF_STRING | (follows_beta() ? MF_CHECKED : 0), IDM_CHAN_BETA, L"Beta");
+    POINT at = { ui_px(box->x0), ui_px(box->y1) + 2 };
+    ClientToScreen(hwnd, &at);
+    TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN, at.x, at.y, 0, hwnd, NULL);
+    DestroyMenu(menu);
+}
+
+// Another version was chosen in the Version box. This copy follows it from now on, and what it has that this
+// copy does not (the newest beta build, or the release) is looked for and installed straight away.
+static void choose_version(int beta) {
+    if (g_ui.busy || follows_beta() == beta) return;
+    end_name_edit(0);
+    g_cfg.channel = beta ? CHANNEL_BETA : CHANNEL_RELEASE;
+    save_launcher_prefs();
+    // Whatever was on offer belonged to the version followed until now.
+    g_ui.update_version[0] = 0;
+    free(g_ui.update_notes);
+    g_ui.update_notes = NULL;
+    g_ui.notes_open = 0;
+    g_ui.switching = 1;
+    if (g_ui.update_check) {
+        g_ui.look_again = 1;  // a look for the old version is under way: this one starts when it is over
+        ui_set_status(-1, 0, L"", L"");
+        ui_refresh();
+    } else {
+        start_update_check(1);
+    }
+}
 
 // "Update available": the updater downloads the new version (which can be cancelled) and installs it, on
 // a thread of its own, and the window shows how far it is.
@@ -1286,6 +1351,10 @@ static LRESULT CALLBACK setup_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
             begin_name_edit();
             return 0;
         }
+        if (id == IDM_CHAN_RELEASE || id == IDM_CHAN_BETA) {
+            choose_version(id == IDM_CHAN_BETA);
+            return 0;
+        }
         if (id == IDC_BTN_CANCEL) {
             if (g_ui.busy) PostMessageW(hwnd, WM_CLOSE, 0, 0);
             return 0;
@@ -1300,6 +1369,9 @@ static LRESULT CALLBACK setup_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
             return 0;
         case IDC_LNK_UPDATE:
             start_update_check(1);
+            return 0;
+        case IDC_SEL_VERSION:
+            show_version_menu(hwnd);
             return 0;
         case IDC_BTN_UPDATE:
             start_update_install();
@@ -1370,22 +1442,40 @@ static LRESULT CALLBACK setup_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
         // A look for a newer version is over. One that was not asked for says nothing unless it found one.
         UpdateLook *look = (UpdateLook *)lp;
         UpdateFound *found = look ? &look->found : NULL;
-        int asked = g_ui.update_check == 2;
+        int asked = g_ui.update_check == 2, switching = g_ui.switching;
         g_ui.update_check = 0;
+        g_ui.switching = 0;
+        if (g_ui.look_again) {
+            // Another version was chosen meanwhile: what this look found is about the old one.
+            g_ui.look_again = 0;
+            if (found) free(found->notes);
+            free(look);
+            g_ui.switching = 1;
+            start_update_check(1);
+            return 0;
+        }
         if (wp == 20 && found && found->version[0]) {
             wcscpy(g_ui.update_version, found->version);
             free(g_ui.update_notes);
             g_ui.update_notes = found->notes;
             found->notes = NULL;
         } else if (asked && !g_ui.busy) {
-            ui_set_status(-1, 0, L"",
+            const wchar_t *said =
                           wp == 0  ? L"You have the latest version." :
                           wp == 13 ? L"This is a test build, so it does not update itself." :
                           wp == 11 ? L"Could not check for an update. Is this PC connected to the internet?" :
-                                     L"The update check did not work. Try again later.");
+                                     L"The update check did not work. Try again later.";
+            if (switching && wp == 0)
+                said = follows_beta() ? L"This PC follows the beta now. It gets the next beta build as soon as there is one."
+                                      : L"This PC follows the releases now.";
+            else if (switching && wp == 11)
+                said = L"The new version could not be reached. Is this PC connected to the internet? It is tried again next time.";
+            ui_set_status(-1, 0, L"", said);
         }
         if (found) free(found->notes);
         free(look);
+        // A version chosen in the Version box is installed without being asked for a second time.
+        if (switching && g_ui.update_version[0] && !g_ui.busy) start_update_install();
         ui_refresh();
         return 0;
     }
@@ -1509,7 +1599,7 @@ static HANDLE ui_load_font(const wchar_t *file) {
 #ifndef ODST_RELEASE_BUILD
 // Development: ODST_LAUNCHER_PREVIEW shows a screen without doing any setup. It is a list of words:
 // start, work, ready, error, hover=<id>, keys, profiles, skip, original, edit, noupdate, looking, checked,
-// update, notes, starting, downloading, installing, prewarm, launching. With ODST_LAUNCHER_SHOT=<file.bmp>
+// update, notes, starting, downloading, installing, prewarm, launching, beta. With ODST_LAUNCHER_SHOT=<file.bmp>
 // the screen is written to that file and the launcher exits without showing a window.
 static int ui_preview(void) {
     wchar_t words[256] = {0}, shot[PATH_CAP] = {0};
@@ -1541,6 +1631,7 @@ static int ui_preview(void) {
     g_ui.can_update = wcsstr(words, L"noupdate") == NULL;
     g_cfg.skip_launcher = wcsstr(words, L"skip") != NULL;
     g_cfg.original_shaders = wcsstr(words, L"original") != NULL;
+    g_cfg.channel = wcsstr(words, L"beta") ? CHANNEL_BETA : CHANNEL_RELEASE;
     if (wcsstr(words, L"profiles")) {
         add_profile_unique("Rookie");
         add_profile_unique("Buck");

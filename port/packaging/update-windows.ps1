@@ -11,21 +11,10 @@
 # -CheckOnly (with -Report) only looks: when a newer release that this copy could install exists it prints
 # LATEST and "NOTES <the release notes as plain text, UTF-8, in base64>", and exits with 20.
 #
-# Beta builds, for invited players only. A player with an access code can follow a line of beta builds
-# ("channel") instead of the releases. The builds are tagged vX.Y.Z-<channel>.<n> and are handed out by the
-# Halo 3 Online server (server/server.js, /beta/v1), which checks the code and the player's own sign-in.
-#   -Channel <id>   the channel this copy follows; empty for the releases, which is all that anyone without
-#                   a code ever sees. With a channel, -Report can also print
-#                     BETA_ENDED <why>   the code no longer opens this channel: this copy follows the releases again
-#                     BETA_EMPTY         the channel has no build yet
-#                     BETA_MOVED <id> <name>  another channel has taken over from this one: this copy follows it now
-#                   and exit with 35 when the beta service does not know this PC's gamertag.
-#   -Redeem         only asks the server what a code opens: prints "CHANNEL <id> <name>" for each channel and
-#                   exits with 30, or 31 the server could not be reached, 32 wrong code, 33 the code is switched
-#                   off, 34 it belongs to another player, 35 this gamertag has not played online from this PC,
-#                   36 the server has no beta builds, 37 too many wrong codes, 38 that beta has finished.
-#   -DataDir, -Gamertag   where the game keeps the player's sign-in, and which player it is
-# The code itself comes in the environment (ODST_BETA_CODE), never on the command line.
+# The public beta. Anyone can follow it: -Channel beta. Its builds are the repository's pre-releases, tagged
+# vX.Y.Z-beta.<n>. A copy that follows the beta gets the newest of them, or the release once the release has
+# gone past them (the beta became a release). Without -Channel a copy follows the releases only, and a copy
+# that runs a beta build is moved back to the release.
 param(
     [Parameter(Mandatory = $true)]
     [string]$InstallDir,
@@ -36,10 +25,7 @@ param(
     [switch]$Report,
     [switch]$CheckOnly,
     [string]$CancelEvent,
-    [string]$Channel = "",
-    [string]$DataDir = "",
-    [string]$Gamertag = "",
-    [switch]$Redeem
+    [string]$Channel = ""
 )
 
 if ($env:RECOMPLAUNCHER -eq '1') { exit 0 }
@@ -99,8 +85,8 @@ function Test-Ahead($A, $B) {
 }
 
 $LocalVersion = Get-BuildVersion $CurrentVersion
-if ($null -eq $LocalVersion -and -not $Redeem) { exit $(if ($Report) { 13 } else { 0 }) }
-if ($Channel -cnotmatch '^[a-z][a-z0-9]{0,15}\z') { $Channel = "" }
+if ($null -eq $LocalVersion) { exit $(if ($Report) { 13 } else { 0 }) }
+if ($Channel -cne 'beta') { $Channel = "" }
 if ($env:ODST_UPDATE_REPO) { $Repo = $env:ODST_UPDATE_REPO }
 $ApiUrl = if ($env:ODST_UPDATE_API_URL) {
     $env:ODST_UPDATE_API_URL
@@ -222,82 +208,75 @@ function Get-WebNotes([string]$Tag) {
     return ""
 }
 
-# The beta service is part of the Halo 3 Online server: the same address the game signs in to by default
-# (PORT_CONFIG_DEFAULT_LIVE_SERVER in port/sdk/runtime/port_config.c). ODST_BETA_SERVER names another, for tests.
-$BetaServer = if ($env:ODST_BETA_SERVER) { $env:ODST_BETA_SERVER.TrimEnd('/') } else { 'https://34-68-131-83.sslip.io' }
-$BetaCode = [string]$env:ODST_BETA_CODE
-$BetaAccount = $null
-
-function Get-Origin([string]$Url) {
-    $Uri = $null
-    if (-not [uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$Uri)) { return "" }
-    $Port = if ($Uri.IsDefaultPort) { "" } else { ":$($Uri.Port)" }
-    return "$($Uri.Scheme)://$($Uri.Host)$Port".ToLowerInvariant()
+# The newest build of the public beta: the repository's pre-releases tagged vX.Y.Z-beta.<n> that have the
+# Windows files. ODST_UPDATE_BETA_API_URL names another list of releases, for tests; a release list given by
+# ODST_UPDATE_API_URL is otherwise the only source, and the beta is then read from ODST_UPDATE_WEB_URL alone.
+$BetaApiUri = $null
+$BetaApiUrl = if ($env:ODST_UPDATE_BETA_API_URL) {
+    $env:ODST_UPDATE_BETA_API_URL
+} elseif (-not $env:ODST_UPDATE_API_URL) {
+    "https://api.github.com/repos/$Repo/releases?per_page=20"
+}
+if ($BetaApiUrl -and (-not [uri]::TryCreate($BetaApiUrl, [UriKind]::Absolute, [ref]$BetaApiUri) -or
+        ($BetaApiUri.Scheme -ne 'https' -and $BetaApiUri.Scheme -ne 'http'))) {
+    $BetaApiUri = $null
 }
 
-# The sign-in the game saved for this gamertag on the beta service's server (live_account.<name>.<id>.json in
-# the data folder, written by port/sdk/online/live.c). It proves to the server which player is asking, so an
-# access code only ever works for the player it was given to. Nothing when this gamertag never played online here.
-function Get-BetaAccount {
-    if (-not $DataDir -or -not $Gamertag) { return $null }
-    $Slug = -join ($Gamertag.ToLowerInvariant().ToCharArray() | ForEach-Object { if ("$_" -cmatch '[a-z0-9]') { $_ } else { '-' } })
-    $Server = Get-Origin $BetaServer
-    $Files = Get-ChildItem -LiteralPath $DataDir -Filter "live_account.$Slug.*.json" -File -ErrorAction SilentlyContinue
-    foreach ($File in $Files) {
-        try {
-            $Saved = Get-Content -LiteralPath $File.FullName -Raw | ConvertFrom-Json
-            if ($Saved.token -and (Get-Origin ([string]$Saved.server)) -eq $Server) { return [string]$Saved.token }
-        } catch { }
+function Test-WindowsPackage($Candidate) {
+    $Names = @($Candidate.assets | ForEach-Object { [string]$_.name })
+    foreach ($Name in "Halo3ODST-Setup.exe", "Halo3ODST-Windows-Portable.zip") {
+        if ($Names -ccontains $Name -and $Names -ccontains "$Name.sha256") { return $true }
     }
+    return $false
 }
 
-# One request to the beta service. Nothing when it could not be reached.
-function Invoke-Beta([string]$Path, [string]$Post) {
-    $Uri = $null
-    if (-not [uri]::TryCreate($BetaServer + $Path, [UriKind]::Absolute, [ref]$Uri) -or
-        ($Uri.Scheme -ne 'https' -and $Uri.Scheme -ne 'http')) {
-        return $null
-    }
-    $Headers = @{ 'X-Halo3-Beta-Code' = $BetaCode; 'X-Halo3-Launcher' = ($CurrentVersion -replace '[^0-9A-Za-z_.+-]', '') }
-    return Get-Page $Uri 'application/json' $BetaAccount -Headers $Headers -Post $Post -Wait 12000
-}
-
-# What the beta service said, as one of -Redeem's exit codes; 0 when it agreed.
-function Get-BetaAnswer($Page) {
-    if (-not $Page) { return 31 }
-    if ($Page.Ok) { return 0 }
-    $Why = ""
-    try { $Why = [string]($Page.Text | ConvertFrom-Json).error } catch { }
-    if ($Page.Status -eq 401) { return 35 }
-    if ($Page.Status -eq 404) { return 36 }
-    if ($Page.Status -eq 429) { return 37 }
-    if ($Page.Status -eq 403) {
-        if ($Why -eq 'code_revoked') { return 33 }
-        if ($Why -eq 'code_taken') { return 34 }
-        if ($Why -eq 'beta_closed') { return 38 }
-        if ($Why -eq 'code_unknown') { return 32 }
-    }
-    return 31
-}
-
-if ($Redeem) {
-    if (-not $BetaCode) { exit 32 }
-    $BetaAccount = Get-BetaAccount
-    if (-not $BetaAccount) { exit 35 }
-    $Page = Invoke-Beta '/beta/v1/redeem' (@{ code = $BetaCode } | ConvertTo-Json -Compress)
-    $Answer = Get-BetaAnswer $Page
-    if ($Answer) { exit $Answer }
-    $Found = 0
-    try {
-        foreach ($Opened in ($Page.Text | ConvertFrom-Json).channels) {
-            if ("$($Opened.id)" -cmatch '^[a-z][a-z0-9]{0,15}\z' -and $Opened.name) {
-                [Console]::Out.WriteLine("CHANNEL $($Opened.id) $(([string]$Opened.name) -replace '[^\x20-\x7E]', '')")
-                $Found++
-            }
+# The newest beta build in the API's list of releases, with how it was read. $false when the list has none,
+# nothing when it could not be read.
+function Get-ApiBeta {
+    if (-not $BetaApiUri) { return $null }
+    $BetaToken = if ($BetaApiUri.Scheme -eq 'https' -and $BetaApiUri.Host -eq 'api.github.com' -and $BetaApiUri.IsDefaultPort) { $Token }
+    $Page = Get-Page $BetaApiUri 'application/vnd.github+json' $BetaToken -Follow
+    if (-not $Page -or -not $Page.Ok) { return $null }
+    $List = $null
+    # Windows PowerShell gives a list read from JSON as one object: foreach goes through its items.
+    try { $List = $Page.Text | ConvertFrom-Json } catch { return $null }
+    $Best = $null
+    $BestVersion = $null
+    foreach ($Candidate in $List) {
+        if (-not $Candidate -or $Candidate.draft -or -not $Candidate.prerelease) { continue }
+        $Version = Get-BuildVersion ([string]$Candidate.tag_name)
+        if ($null -eq $Version -or $Version.Line -cne 'beta' -or -not (Test-WindowsPackage $Candidate)) { continue }
+        if ($null -eq $BestVersion -or (Test-Ahead $Version $BestVersion)) {
+            $Best = $Candidate
+            $BestVersion = $Version
         }
-    } catch { }
-    [Console]::Out.Flush()
-    exit $(if ($Found) { 30 } else { 31 })
+    }
+    if (-not $Best) { return $false }
+    return [pscustomobject]@{ Release = $Best; Version = $BestVersion; Token = $BetaToken; Http = $BetaApiUri.Scheme -eq 'http' }
+}
+
+# The same from the website, whose feed of releases has the pre-releases too. A beta build's files sit at
+# addresses made of its tag and the file's name, like a release's.
+function Get-WebBeta {
+    if (-not $WebUri) { return $null }
+    $Page = Get-Page ([uri]"$WebUrl/releases.atom") 'application/atom+xml'
+    if (-not $Page -or -not $Page.Ok) { return $null }
+    $Tag = $null
+    $BestVersion = $null
+    foreach ($Found in [regex]::Matches($Page.Text, '/releases/tag/(v?[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]{1,5})"')) {
+        $Version = Get-BuildVersion $Found.Groups[1].Value
+        if ($null -ne $Version -and ($null -eq $BestVersion -or (Test-Ahead $Version $BestVersion))) {
+            $Tag = $Found.Groups[1].Value
+            $BestVersion = $Version
+        }
+    }
+    if (-not $Tag) { return $false }
+    $Assets = foreach ($Name in @("Halo3ODST-Setup.exe", "Halo3ODST-Setup.exe.sha256",
+            "Halo3ODST-Windows-Portable.zip", "Halo3ODST-Windows-Portable.zip.sha256")) {
+        [pscustomobject]@{ name = $Name; browser_download_url = "$WebUrl/releases/download/$Tag/$Name"; size = 0 }
+    }
+    $Release = [pscustomobject]@{ tag_name = $Tag; assets = @($Assets); body = ""; from_web = $true }
+    return [pscustomobject]@{ Release = $Release; Version = $BestVersion; Token = $null; Http = $WebUri.Scheme -eq 'http' }
 }
 
 $Release = $null
@@ -314,39 +293,17 @@ if ((-not $Release -or -not $Release.tag_name) -and $WebUri) {
 $AllowHttp = if (-not $Release) { $false } elseif ($Release.from_web) { $WebUri.Scheme -eq 'http' } else { $ApiUri.Scheme -eq 'http' }
 $LatestVersion = if ($Release) { Get-BuildVersion $Release.tag_name } else { $null }
 
-# A copy that follows a line of beta builds: the newest of that line, unless the release has gone past it (the
-# beta became a release), in which case the release. When the code no longer opens the line, the release again.
+# A copy that follows the beta: its newest build, unless the release has gone past it. When the betas could
+# not be read nothing is done, or a copy on a beta build would be taken back to the release.
 if ($Channel) {
-    $BetaAccount = Get-BetaAccount
-    if (-not $BetaAccount -or -not $BetaCode) { exit $(if ($Report) { 35 } else { 0 }) }
-    $Page = Invoke-Beta "/beta/v1/release?channel=$Channel"
-    $Answer = Get-BetaAnswer $Page
-    if ($Answer -eq 35) { exit $(if ($Report) { 35 } else { 0 }) }
-    if ($Answer -in 32, 33, 34, 38) {
-        Send-Report "BETA_ENDED $(@{ 32 = 'unknown'; 33 = 'off'; 34 = 'taken'; 38 = 'finished' }[$Answer])"
-        $Channel = ""
-    } elseif ($Answer) {
-        exit $CheckFailed
-    } else {
-        $Answered = $null
-        try { $Answered = $Page.Text | ConvertFrom-Json } catch { exit $CheckFailed }
-        $Beta = $Answered.release
-        # Another line has taken over from the one this copy followed: it follows that one from now on.
-        $Moved = $Answered.channel
-        if ($Moved -and ([string]$Moved.id) -cmatch '^[a-z][a-z0-9]{0,15}\z' -and [string]$Moved.id -cne $Channel) {
-            $MovedName = ([string]$Moved.name) -replace '[^\x20-\x7E]', ''
-            Send-Report "BETA_MOVED $($Moved.id) $MovedName"
-            $Channel = [string]$Moved.id
-        }
-        $BetaVersion = if ($Beta -and $Beta.tag_name) { Get-BuildVersion $Beta.tag_name } else { $null }
-        if ($null -eq $BetaVersion -or $BetaVersion.Line -ne $Channel) {
-            Send-Report "BETA_EMPTY"
-        } elseif ($null -eq $LatestVersion -or (Test-Ahead $BetaVersion $LatestVersion)) {
-            $Release = $Beta
-            $LatestVersion = $BetaVersion
-            $Token = $null
-            $AllowHttp = $BetaServer.StartsWith('http://')
-        }
+    $Beta = Get-ApiBeta
+    if ($null -eq $Beta) { $Beta = Get-WebBeta }
+    if ($null -eq $Beta) { exit $CheckFailed }
+    if ($Beta -and ($null -eq $LatestVersion -or (Test-Ahead $Beta.Version $LatestVersion))) {
+        $Release = $Beta.Release
+        $LatestVersion = $Beta.Version
+        $Token = $Beta.Token
+        $AllowHttp = $Beta.Http
     }
 }
 if (-not $Release) { exit $CheckFailed }
@@ -410,14 +367,7 @@ if ($CheckOnly) {
 function Save-ReleaseAsset($Asset, [string]$Destination, [int]$Timeout, [switch]$Progress) {
     $Headers = @{ "User-Agent" = "odst-reloaded-updater"; "Accept" = "application/octet-stream" }
     $Url = $Asset.browser_download_url
-    if ($Asset.path) {
-        # A file of a beta build: the beta service checks the code again and answers with a link to the
-        # file that works for a short while. The file itself comes from where that link points.
-        $Page = Invoke-Beta ([string]$Asset.path)
-        $Url = $null
-        if ($Page -and $Page.Ok) { try { $Url = [string]($Page.Text | ConvertFrom-Json).url } catch { } }
-        if (-not $Url) { throw "The beta service gave no download link" }
-    } elseif ($Token) {
+    if ($Token) {
         $Url = $Asset.url
         $Headers["Authorization"] = "Bearer $Token"
     }
