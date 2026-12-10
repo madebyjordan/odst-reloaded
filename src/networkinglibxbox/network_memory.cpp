@@ -19,6 +19,9 @@
 // @address 0x42d380 ?space_required_bits@c_network_channel_simulation_gatekeeper@@UAAJJJ@Z
 // @address 0x3fc598 ?space_required_bits@c_network_message_queue@@UAAJJJ@Z
 #include "memory/data.h"
+#if !defined(_XBOX) || defined(__clang__)
+#include "networking/firefight_netcode_setting.h"
+#endif
 #include "networking/network_memory_types.h"
 #include "networking/delivery/network_link.h"
 #include "networking/messages/network_message_gateway.h"
@@ -337,6 +340,11 @@ void network_memory_base_dispose() {
 // @address 0x3b6b48 network_memory_shared_initialize
 extern "C" void network_memory_shared_initialize(e_map_memory_configuration configuration) {
     network_shared_memory_globals.initialized = !map_memory_configuration_is_campaign(configuration);
+#if !defined(_XBOX) || defined(__clang__)
+    // A predicted Firefight game (networking/firefight_netcode_setting.h) is a campaign game on the distributed world.
+    if (main_game_map_memory_distributed_campaign())
+        network_shared_memory_globals.initialized = true;
+#endif
     if (network_shared_memory_globals.initialized) {
         long size = sizeof(c_network_memory_distributed_world);
         network_shared_memory_globals.distributed_world = (c_simulation_distributed_world *)::_physical_memory_malloc(

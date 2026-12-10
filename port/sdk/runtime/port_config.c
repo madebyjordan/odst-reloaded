@@ -125,6 +125,9 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
       "4-player local and System Link campaign co-op: 1 on, 0 off" },
     { k_section_network, "firefight_bots", "ODST_FIREFIGHT_BOTS", k_kind_choice, 1, 0, 0, k_firefight_bots, "0",
       "bot squadmates that fill a Firefight lobby's empty places (My Xbox 360 and System Link): 0 (off) to 3" },
+    { k_section_network, "firefight_predicted", "ODST_FIREFIGHT_PREDICTED", k_kind_flag, 1, 0, 0, 0, "0",
+      "beta: Firefight games this PC hosts run each player's own moves at once (Halo 3's multiplayer netcode) instead of "
+      "in lockstep, when every player has a build that supports it: 1 on, 0 off" },
     { k_section_paths, "maps_dir", "ODST_DISC", k_kind_path, 0, 0, 0, 0, "",
       "the game folder (with maps/ and bink/ in it), or its maps folder" },
     { k_section_paths, "shaders_pack", "ODST_SHADER_PACK", k_kind_path, 0, 0, 0, 0, "",
@@ -180,7 +183,8 @@ static int exported(int setting)
            setting != PORT_SETTING_SPLITSCREEN_QUALITY &&
            setting != PORT_SETTING_SPLITSCREEN_SYMMETRIC_HUD && setting != PORT_SETTING_FIELD_OF_VIEW &&
            setting != PORT_SETTING_CROSSHAIR_POSITION && setting != PORT_SETTING_MIC_DEVICE &&
-           setting != PORT_SETTING_COOP_4P && setting != PORT_SETTING_FIREFIGHT_BOTS;
+           setting != PORT_SETTING_COOP_4P && setting != PORT_SETTING_FIREFIGHT_BOTS &&
+           setting != PORT_SETTING_FIREFIGHT_PREDICTED;
 }
 
 static const char k_file_comment[] =
@@ -231,6 +235,7 @@ static struct {
     int splitscreen_symmetric_hud;
     int coop_4p;
     int firefight_bots;
+    int firefight_predicted;
     int raw_mouse;
     int invert_mouse_y;
     int crouch_hold;
@@ -1299,6 +1304,9 @@ void port_config_init(void)
         __atomic_store_n(&g_config_cache.coop_4p, on >= 0 ? on : 1, __ATOMIC_RELAXED);
         v = g_config.locked[PORT_SETTING_FIREFIGHT_BOTS] ? g_config.launch[PORT_SETTING_FIREFIGHT_BOTS] : g_config.value[PORT_SETTING_FIREFIGHT_BOTS];
         __atomic_store_n(&g_config_cache.firefight_bots, firefight_bots_of(v), __ATOMIC_RELAXED);
+        v = g_config.locked[PORT_SETTING_FIREFIGHT_PREDICTED] ? g_config.launch[PORT_SETTING_FIREFIGHT_PREDICTED] : g_config.value[PORT_SETTING_FIREFIGHT_PREDICTED];
+        on = flag_of(v, length_of(v));
+        __atomic_store_n(&g_config_cache.firefight_predicted, on > 0, __ATOMIC_RELAXED);
         v = g_config.locked[PORT_SETTING_RAW_MOUSE] ? g_config.launch[PORT_SETTING_RAW_MOUSE] : g_config.value[PORT_SETTING_RAW_MOUSE];
         on = flag_of(v, length_of(v));
         __atomic_store_n(&g_config_cache.raw_mouse, on >= 0 ? on : 1, __ATOMIC_RELAXED);
@@ -1453,6 +1461,10 @@ int port_config_set(int setting, const char *value)
                 break;
             case PORT_SETTING_FIREFIGHT_BOTS:
                 __atomic_store_n(&g_config_cache.firefight_bots, firefight_bots_of(v), __ATOMIC_RELAXED);
+                break;
+            case PORT_SETTING_FIREFIGHT_PREDICTED:
+                on = flag_of(v, length_of(v));
+                __atomic_store_n(&g_config_cache.firefight_predicted, on > 0, __ATOMIC_RELAXED);
                 break;
             case PORT_SETTING_RAW_MOUSE:
                 on = flag_of(v, length_of(v));
@@ -1703,6 +1715,13 @@ PORT_MS_ABI int port_config_coop_4p(void)
     if (__builtin_expect(__atomic_load_n(&g_config.initialized, __ATOMIC_ACQUIRE), 1))
         return __atomic_load_n(&g_config_cache.coop_4p, __ATOMIC_RELAXED);
     return flag_now(PORT_SETTING_COOP_4P, 1);
+}
+
+PORT_MS_ABI int port_config_firefight_predicted(void)
+{
+    if (__builtin_expect(__atomic_load_n(&g_config.initialized, __ATOMIC_ACQUIRE), 1))
+        return __atomic_load_n(&g_config_cache.firefight_predicted, __ATOMIC_RELAXED);
+    return flag_now(PORT_SETTING_FIREFIGHT_PREDICTED, 0) > 0;
 }
 
 PORT_MS_ABI int port_config_firefight_bots(void)

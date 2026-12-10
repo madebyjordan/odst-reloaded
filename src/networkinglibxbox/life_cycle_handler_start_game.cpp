@@ -1,6 +1,13 @@
 // networkinglibxbox/life_cycle_handler_start_game.obj: from the records 0x3b5d90 0x3e0c90 0x3e0d80 0x3e0e28 0x3e0f18 0x3e1048 0x3e1140
 // @compiler xdk6130
 // @flags /TP /O2 /Oc
+#if !defined(_XBOX) || defined(__clang__)
+#include "networking/firefight_netcode_setting.h"
+#include "interface/gui_game_mode_types.h"
+#include "networking/session/network_game_simulation_protocol_types.h"
+#include "networking/logic/life_cycle/peer_property_flag_test_types.h"
+#include "networking/session/network_session_peer_properties_status_flags_types.h"
+#endif
 #include "game/game_types.h"
 #include "networking/session/network_game_countdown_delayed_reason_types.h"
 // @address 0x3b5d90 ?set@c_peer_request_parameter@@QAA_NPBUs_peer_request@@@Z
@@ -207,6 +214,37 @@ void c_life_cycle_state_handler_start_game::enter(c_life_cycle_state_handler *pr
     network_group_session_set_disable_host_election(0);
     life_cycle_handler_start_game_set_join_queue_mode(_network_join_open_to_join_squad);
 }
+#if !defined(_XBOX) || defined(__clang__)
+// The Firefight Netcode setting (networking/firefight_netcode_setting.h): a Firefight game this machine hosts is
+// distributed when the setting is on and every peer's build can play it; synchronous, as retail has it, otherwise.
+// Only a protocol this changed is changed back, for the next game that is not one.
+static void life_cycle_handler_start_game_choose_firefight_netcode(c_network_session *session,
+    c_network_session_parameters::s_network_session_parameters_internal *parameters, const e_gui_game_mode *game_mode)
+{
+    static bool s_predicted;
+    const e_network_game_simulation_protocol *current = parameters->simulation_protocol.get();
+    if (!current)
+        return;
+    e_network_game_simulation_protocol protocol = *current;
+    const bool firefight = game_mode && *game_mode == _gui_game_mode_survival;
+    const bool predicted = firefight && firefight_netcode_setting_predicted() &&
+        life_cycle_handler_start_game_membership(session)->peer_property_flag_test(_peer_property_flag_test_all,
+            (e_network_session_peer_properties_status_flags)k_firefight_predicted_peer_status_bit);
+    if (predicted && protocol == _network_game_simulation_protocol_synchronous) {
+        protocol = _network_game_simulation_protocol_distributed;
+        s_predicted = true;
+    } else if (!predicted && s_predicted && protocol == _network_game_simulation_protocol_distributed) {
+        protocol = _network_game_simulation_protocol_synchronous;
+        s_predicted = false;
+    }
+    if (protocol != *current)
+        // (the campaign-difficulty setter is the one instantiated for these enum parameters, as in
+        // life_cycle_handler_matchmaking_start.cpp)
+        ((c_generic_network_session_parameter<e_campaign_difficulty_level> *)&parameters->simulation_protocol)
+            ->set((const e_campaign_difficulty_level *)&protocol);
+}
+#endif
+
 void c_life_cycle_state_handler_start_game::set_unique_game_parameters()
 {
     c_network_session *session = m_manager->m_active_squad_session;
@@ -244,6 +282,9 @@ void c_life_cycle_state_handler_start_game::set_unique_game_parameters()
             parameters->language.set(&parameter_value.language);
             parameter_value.determinism_version = network_session_membership_get_common_determinism_version(life_cycle_handler_start_game_membership(session));
             parameters->determinism_version.set(&parameter_value.determinism_version);
+#if !defined(_XBOX) || defined(__clang__)
+            life_cycle_handler_start_game_choose_firefight_netcode(session, parameters, game_mode);
+#endif
         }
         bool search = false;
         parameters->end_game.set(&search);

@@ -97,6 +97,9 @@
 #include "networking/network_time_access.h"
 #include "cseries/cseries.h"
 #include "game/game_simulation_predicates.h"
+#if !defined(_XBOX) || defined(__clang__)
+#include "networking/simulation_survival_state.h"
+#endif
 class c_async_double_buffer;
 class c_simulation_watcher;
 class c_simulation_type_collection;
@@ -1348,6 +1351,8 @@ void simulation_update(void)
       && ((c_simulation_watcher *)g_simulation_globals.watcher)->in_online_networked_session();
 #if !defined(_XBOX) || defined(__clang__)
   simulation_update_synchronous_stall_state();
+  simulation_survival_state_send();
+  simulation_survival_state_apply();
 #endif
 }
 

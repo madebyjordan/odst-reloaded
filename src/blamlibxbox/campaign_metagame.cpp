@@ -1,6 +1,9 @@
 // blamlibxbox/campaign_metagame.obj: from the records 0x118e90 0x1194c0 0x217650 0x217698 0x2176b0 0x217740 0x217770 0x217890 0x2179d8 0x217ad0 0x217bd0 0x217e10 0x217e98 0x217ee8 0x218020 0x2180e8 0x2187f0 0x218940 0x218a58 0x218b28 0x218bb0 0x218ce8 0x218da8 0x218f58 0x219140 0x219228 0x219288 0x2192b0 0x219360 0x219420 0x2195d8 0x2c8540 0x2c85d0 0x2c8640 0x2c86b0 0x4d8e00 0x4d8f08 0x4d8fb0 0x4d90b8 0x4d9118 0x4d9188 0x4d9270 0x4d92c8 0x4d9350 0x4d93d8 0x707f80 0x70bae0
 // @flags /TP /O2
 #include "game/campaign_metagame_globals.h"
+#if !defined(_XBOX) || defined(__clang__)
+#include "networking/simulation_survival_state.h"
+#endif
 #include "game/odst_tls_globals.h"
 #include "game/odst_arg_device.h"
 #include "math/real_math_functions.h"
@@ -746,9 +749,17 @@ void survival_mode_award_hero(long player_index)
 
 void survival_mode_event_new(long name)
 {
+#if !defined(_XBOX) || defined(__clang__)
+    // Distributed Firefight: the host's announcements reach its clients (simulation_survival_state.cpp).
+    simulation_survival_state_queue_event(name);
+    if (!global_game_globals || global_game_globals->survival_globals.index == NONE ||
+        (tls_game_globals()->options.simulation_type == 4 && !simulation_survival_state_showing_host_event()))
+        return;
+#else
     if (!global_game_globals || global_game_globals->survival_globals.index == NONE ||
         tls_game_globals()->options.simulation_type == 4)
         return;
+#endif
     const s_survival_globals_definition *globals = TAG_TRY_AND_GET('smdt', s_survival_globals_definition,
         global_game_globals->survival_globals.index);
     if (!globals || !globals->events.address)

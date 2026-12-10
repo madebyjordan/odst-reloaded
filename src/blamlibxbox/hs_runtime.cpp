@@ -69,6 +69,10 @@ extern "C" {
 #include "hs/object_list_inlines.h"
 #include "objects/object_header_access.h"
 #include "cseries/pointer_utilities.h"
+#if !defined(_XBOX) || defined(__clang__)
+#include "game/player_data.h"
+#include "game/player_types.h"
+#endif
 
 namespace {
 template<typename datum_type>
@@ -735,9 +739,39 @@ static __forceinline void hs_runtime_update_setup_script_context(long thread_ind
         }
     }
 }
+#if !defined(_XBOX) || defined(__clang__)
+// PC, predicted Firefight (networking/firefight_netcode_setting.h): a campaign game spawns its players on the first
+// tick, before any script runs, and a map's start-up script looks for them once. The distributed simulation activates
+// a player only when its machine's connection is up, a few ticks in, so the authority holds its scripts until a player
+// has a unit (once a game).
+static bool hs_runtime_waiting_for_players(long time)
+{
+    static long s_last_time = -1;
+    static bool s_players_seen = false;
+    if (time < s_last_time)
+        s_players_seen = false;
+    s_last_time = time;
+    if (s_players_seen || tls_game_globals()->options.game_mode != 1 || !game_simulation::game_is_distributed() ||
+        game_simulation::game_is_predicted())
+        return false;
+    for (long player_index = data_next_index(player_data, -1); player_index != -1;
+         player_index = data_next_index(player_data, player_index)) {
+        if (((player_datum *)datum_get(player_data, player_index))->unit_index != -1) {
+            s_players_seen = true;
+            return false;
+        }
+    }
+    return true;
+}
+#endif
+
 // @address 0xd43f0 ?hs_runtime_update@@YAXXZ
 void hs_runtime_update(void)
 {
+#if !defined(_XBOX) || defined(__clang__)
+    if (hs_runtime_waiting_for_players(tls_game_time_globals()->time))
+        return;
+#endif
     if (g_hs_runtime_globals->initialized) {
         long time = tls_game_time_globals()->time;
         bool has_runtime_evaluate_threads = false;

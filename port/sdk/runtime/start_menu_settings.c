@@ -78,6 +78,9 @@ static const port_setting_descriptor k_audio_network_rows[] = {
       { "off", "default" }, { "Off", "System Default" } },
     { PORT_SETTING_LAN, "System Link (LAN)", "System Link games with other PCs on this network.",
       { "1", "0" }, { "On", "Off" } },
+    { PORT_SETTING_FIREFIGHT_PREDICTED, "Firefight Netcode (Beta)",
+      "Predicted: in Firefight you host, each player's moves and shots happen at once, as in Halo 3 multiplayer. Every player needs a build with it, or the game stays Lockstep.",
+      { "0", "1" }, { "Lockstep (Original)", "Predicted" } },
 };
 
 // The Mouse & Keyboard page's settings ([input]): what the mouse does, the crouch key's mode and the preset the
@@ -113,7 +116,7 @@ static const port_settings_category k_categories[] = {
     { "Display", "Window mode, output resolution and frame pacing.", k_display_rows, ROW_COUNT(k_display_rows), 0 },
     { "Graphics", "Image quality, draw distance and split-screen detail.", k_graphics_rows, ROW_COUNT(k_graphics_rows), 0 },
     { "Gameplay / HUD", "Field of view, crosshair position, controller aiming, co-op, Firefight bots and split-screen HUD margins.", k_gameplay_rows, ROW_COUNT(k_gameplay_rows), 0 },
-    { "Audio & Network", "Voice chat and multiplayer connectivity.", k_audio_network_rows, ROW_COUNT(k_audio_network_rows), 0 },
+    { "Audio & Network", "Voice chat, multiplayer connectivity and Firefight netcode.", k_audio_network_rows, ROW_COUNT(k_audio_network_rows), 0 },
     { "Mouse & Keyboard", "Mouse look, crouch behavior and key bindings.", k_kbm_rows, ROW_COUNT(k_kbm_rows), 1 },
 };
 

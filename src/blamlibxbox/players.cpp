@@ -3281,6 +3281,12 @@ extern "C" void player_handle_death(long player_index)
     const c_game_variant *variant = 0;
     if (options->game_mode == 2)
         variant = &options->game_variant;
+#if !defined(_XBOX) || defined(__clang__)
+    // A predicted Firefight game (networking/firefight_netcode_setting.h) is a campaign game: no multiplayer variant,
+    // and its respawns are the authority's (campaign co-op respawn).
+    if (variant == 0)
+        return;
+#endif
     player->respawn_seconds = variant->respawn_time_seconds;
 }
 // @address 0x111498 players_handle_object_deletion

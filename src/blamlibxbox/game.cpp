@@ -2,6 +2,9 @@
 // @address 0x8a1ecc ?g_active_structure_bsp_mask@@3KA
 // @address 0x11df85c g_director_camera_scripted
 // @address 0x94e3b0 g_saved_film_timer_globals
+#if !defined(_XBOX) || defined(__clang__)
+#include "networking/simulation_survival_state.h"
+#endif
 #include "cache/restricted_memory.h"
 #include "cache/cache_files_windows.h"
 #include "rasterizer/rasterizer_hue_saturation.h"
@@ -2425,6 +2428,10 @@ static __forceinline void game_won_record_campaign_result(void)
 // @address 0x1b9010 ?game_won@@YAXXZ
 void game_won(void)
 {
+#if !defined(_XBOX) || defined(__clang__)
+    // A predicted Firefight host's win (its script's) reaches its clients (simulation_survival_state.cpp).
+    simulation_survival_state_queue_global_event(2);
+#endif
     if (simulation_starting_up())
     {
         long game_mode = game_globals->options.game_mode;

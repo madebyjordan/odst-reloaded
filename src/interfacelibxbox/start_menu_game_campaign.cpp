@@ -555,6 +555,13 @@ bool c_start_menu_game_campaign::handle_list_item_chosen(const c_controller_inpu
         long choice = -1;
         if (data->get_string_id_value(item->get_element_handle(), _start_menu_string_name, &choice))
         {
+#if !defined(_XBOX) || defined(__clang__)
+            // A predicted Firefight game (networking/firefight_netcode_setting.h) can't restart or revert its map in
+            // place: the replicated objects would outlive it. Its players end the game and start another instead.
+            if ((choice == _start_menu_string_restart_level || choice == _start_menu_string_revert_to_last_save) &&
+                tls_game_globals()->options.game_mode == 1 && tls_game_globals()->options.simulation_type >= 4)
+                choice = _start_menu_string_leave_game;
+#endif
             switch (choice)
             {
             case _start_menu_string_restart_level:

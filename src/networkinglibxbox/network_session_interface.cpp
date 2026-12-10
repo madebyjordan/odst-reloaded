@@ -1,6 +1,9 @@
 // networkinglibxbox/network_session_interface.obj: from the records 0x8a348 0x8b790 0x8b7e8 0x8dc48 0x90828 0x90a28 0x1cee08 0x3a2f98 0x3b08f8 0x3b0980 0x3b0a50 0x3b0b28 0x3b0b80 0x3b0c68 0x3b0cf0 0x3b0e20 0x3b0ed8 0x3b0fa0 0x3b11c0 0x3b1298 0x3b1390 0x3b1480 0x3b15a0 0x3b1740 0x3b1850 0x3b1970 0x3b19e8 0x3b1b00 0x3b1bd8 0x3b1cb0 0x3b1d88 0x3b1e60 0x3b2060 0x3b21e0 0x3b22f0 0x3b23c8 0x3b24d8 0x3b2788 0x3b29e0 0x3b2ad0 0x3b2ba8 0x3b2c80 0x3b2d08 0x3b2db8 0x3b2e38 0x3b2f20 0x3b2fc8 0x3b3110 0x3b3190 0x3b3608 0x3b37e0 0x3b38d8 0x3b3d28 0x3b4100 0x3b4450 0x3b4610 0x3b4bd0 0x3b4e98 0x3b4f60 0x3b5630 0x3b5738 0x3b5898 0x3b5930 0x3b59c0 0x3b5a50 0x3b5b20 0x3b5bf0 0x3b5cc0 0x3b5e68 0x3c6338 0x3cd980 0x3d1de0 0x412d08 0x412dc0 0x46d7f8 0x46d8b0 0x46d968 0x46f8f8 0x495440
 // @flags /TP /O2 /Oc
 
+#if !defined(_XBOX) || defined(__clang__)
+#include "networking/firefight_netcode_setting.h"
+#endif
 #include "networking/network_build_identifiers.h"
 #include "networking/logic/network_search_types.h"
 #include "networking/online/online_url_version.h"
@@ -2083,7 +2086,13 @@ void network_session_update_peer_properties(c_network_session *session, const s_
     properties.map_status = g_network_session_interface_globals.peer.map_status;
     properties.map_progress = g_network_session_interface_globals.peer.map_progress;
     properties.id = g_network_session_interface_globals.game_instance;
+#if !defined(_XBOX) || defined(__clang__)
+    // This build can play a predicted Firefight game (networking/firefight_netcode_setting.h).
+    properties.status_flags.set_unsafe(g_network_session_interface_globals.peer.flags |
+        (1UL << k_firefight_predicted_peer_status_bit));
+#else
     properties.status_flags.set_unsafe(g_network_session_interface_globals.peer.flags);
+#endif
 
     const c_network_session_membership *membership = session->get_session_membership_unsafe();
     s_transport_secure_address address;

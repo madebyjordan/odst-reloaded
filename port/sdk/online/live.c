@@ -2560,6 +2560,13 @@ PORT_MS_ABI int port_live_startup(void)
     if (!port_live_enabled())
         return 0;
     live_host_lock();
+    // A retry runs on the Live worker and can take seconds against a server that is down: other threads (the game's,
+    // asking for a profile's identity every frame) don't wait for it, they get the result a retry that is not due
+    // gives. The first sign-in is still waited for.
+    if (g_live.signin_running && g_live.signin_failures != 0 && !on_live_worker()) {
+        live_host_unlock();
+        return -1;
+    }
     while (g_live.signin_running)
         live_host_wait(LIVE_HOST_FOREVER);
     live_user *primary = &g_live.users[0];
