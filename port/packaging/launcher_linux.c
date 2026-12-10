@@ -2042,6 +2042,9 @@ static int menu_installed(void) {
 }
 
 #define VERSION_LIST_MAX 20
+// The version list starts with what a copy can follow: "Latest" (the releases) and "Beta" (the public beta,
+// the repository's pre-releases). The versions themselves come after them.
+#define VERSION_FIXED_ROWS 2
 
 static int g_orig_argc;
 static char **g_orig_argv;
@@ -2101,6 +2104,12 @@ static int can_self_switch_version(void) {
     return find_apprun_path(apprun, sizeof(apprun));
 }
 
+static int local_is_beta(void) {
+    return strstr(g_cfg.local_version, "-beta.") != NULL;
+}
+
+// What this copy follows: "" for the releases, "beta" for the public beta, or the one version it is pinned
+// to. A copy whose choice was never made follows the beta when it runs a beta build (AppRun does the same).
 static void load_pinned_version(void) {
     g_ver.pinned[0] = 0;
     char path[PATH_CAP];
@@ -2108,33 +2117,34 @@ static void load_pinned_version(void) {
     char buf[64] = {0};
     read_small_text_file(path, buf, sizeof(buf));
     trim_ws(buf);
-    if (buf[0] && strcasecmp(buf, "latest") != 0 && strcasecmp(buf, "auto") != 0) {
-        snprintf(g_ver.pinned, sizeof(g_ver.pinned), "%s", buf);
+    if (!buf[0]) {
+        if (local_is_beta()) snprintf(g_ver.pinned, sizeof(g_ver.pinned), "beta");
+    } else if (strcasecmp(buf, "latest") != 0 && strcasecmp(buf, "auto") != 0) {
+        snprintf(g_ver.pinned, sizeof(g_ver.pinned), "%s", strcasecmp(buf, "beta") == 0 ? "beta" : buf);
     }
 }
 
 static void save_pinned_version(const char *tag) {
     char path[PATH_CAP];
     join_path(path, sizeof(path), g_cfg.data_dir, "pinned_version.txt");
-    if (!tag || !tag[0] || strcasecmp(tag, "latest") == 0 || strcasecmp(tag, "auto") == 0) {
-        g_ver.pinned[0] = 0;
-        unlink(path);
-        return;
-    }
+    // "Latest" is written down too, so that a copy running a beta build is not taken for one that follows the beta.
+    if (!tag || !tag[0] || strcasecmp(tag, "auto") == 0) tag = "latest";
     ensure_dir_recursive(g_cfg.data_dir);
     FILE *fp = fopen(path, "w");
     if (fp) {
         fprintf(fp, "%s\n", tag);
         fclose(fp);
     }
-    snprintf(g_ver.pinned, sizeof(g_ver.pinned), "%s", tag);
+    snprintf(g_ver.pinned, sizeof(g_ver.pinned), "%s", strcasecmp(tag, "latest") == 0 ? "" : tag);
 }
 
 static void format_version_pill(char *out, size_t cap, int can_switch) {
     char base[128];
     version_tag(base, sizeof(base), g_cfg.local_version);
     if (can_switch) {
-        if (g_ver.pinned[0])
+        if (strcmp(g_ver.pinned, "beta") == 0)
+            snprintf(out, cap, "%s (Beta)", base);
+        else if (g_ver.pinned[0])
             snprintf(out, cap, "%s (Pinned)", base);
         else
             snprintf(out, cap, "%s", base);
@@ -2567,7 +2577,7 @@ static void xgui_render(XGui *g) {
         for (int i = 0; i < vcount; ++i) snprintf(vtags[i], sizeof(vtags[i]), "%s", g_ver.tags[i]);
         pthread_mutex_unlock(&g_ui.lock);
 
-        int total_rows = 1 + (vcount > 0 ? vcount : 1); // row 0 = Latest (Auto-Update); rest = tags or status row
+        int total_rows = VERSION_FIXED_ROWS + (vcount > 0 ? vcount : 1); // Latest, Beta, then tags or a status row
         int show_n = total_rows > 8 ? 8 : total_rows;
         int max_scroll = total_rows - show_n;
         if (g->ver_dropdown_scroll < 0) g->ver_dropdown_scroll = 0;
@@ -2587,11 +2597,14 @@ static void xgui_render(XGui *g) {
             if (r_idx == 0) {
                 snprintf(row_text, sizeof(row_text), "Latest (Auto-Update)");
                 active = (g_ver.pinned[0] == 0);
+            } else if (r_idx == 1) {
+                snprintf(row_text, sizeof(row_text), "Beta (Auto-Update)");
+                active = strcmp(g_ver.pinned, "beta") == 0;
             } else if (vcount == 0) {
                 snprintf(row_text, sizeof(row_text), "%s", vloading ? "Fetching versions..." : "No releases available");
                 selectable = 0;
             } else {
-                const char *tag = vtags[r_idx - 1];
+                const char *tag = vtags[r_idx - VERSION_FIXED_ROWS];
                 int is_curr = version_eq(tag, g_cfg.local_version);
                 if (is_curr) snprintf(row_text, sizeof(row_text), "%s (current)", tag);
                 else snprintf(row_text, sizeof(row_text), "%s", tag);
@@ -3048,7 +3061,7 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
                     pthread_mutex_lock(&g_ui.lock);
                     int vcount = g_ver.count;
                     pthread_mutex_unlock(&g_ui.lock);
-                    int total_rows = 1 + (vcount > 0 ? vcount : 1);
+                    int total_rows = VERSION_FIXED_ROWS + (vcount > 0 ? vcount : 1);
                     int show_n = total_rows > 8 ? 8 : total_rows;
                     int max_scroll = total_rows - show_n;
                     int sb_w = max_scroll > 0 ? 12 : 0;
@@ -3058,7 +3071,7 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
                     if (pt_in(mx, my, dx + 4, dy + 4, mw - 8 - sb_w, mh - 8)) {
                         int row = (my - (dy + 4)) / 30;
                         int r_idx = g.ver_dropdown_scroll + row;
-                        if (row >= 0 && row < show_n && r_idx >= 0 && r_idx < total_rows && (r_idx == 0 || vcount > 0))
+                        if (row >= 0 && row < show_n && r_idx >= 0 && r_idx < total_rows && (r_idx < VERSION_FIXED_ROWS || vcount > 0))
                             vhov = r_idx;
                     }
                     if (vhov != g.ver_dropdown_hover) { g.ver_dropdown_hover = vhov; need_draw = 1; }
@@ -3111,7 +3124,7 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
                     pthread_mutex_lock(&g_ui.lock);
                     int vcount = g_ver.count;
                     pthread_mutex_unlock(&g_ui.lock);
-                    int total_rows = 1 + (vcount > 0 ? vcount : 1);
+                    int total_rows = VERSION_FIXED_ROWS + (vcount > 0 ? vcount : 1);
                     int show_n = total_rows > 8 ? 8 : total_rows;
                     int max_scroll = total_rows - show_n;
                     if (max_scroll > 0) {
@@ -3154,7 +3167,7 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
                         char vtags[VERSION_LIST_MAX][64];
                         for (int i = 0; i < vcount; ++i) snprintf(vtags[i], sizeof(vtags[i]), "%s", g_ver.tags[i]);
                         pthread_mutex_unlock(&g_ui.lock);
-                        int total_rows = 1 + (vcount > 0 ? vcount : 1);
+                        int total_rows = VERSION_FIXED_ROWS + (vcount > 0 ? vcount : 1);
                         int show_n = total_rows > 8 ? 8 : total_rows;
                         int max_scroll = total_rows - show_n;
                         int sb_w = max_scroll > 0 ? 12 : 0;
@@ -3178,13 +3191,21 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
                                 save_pinned_version(NULL);
                                 g.ver_dropdown_open = 0;
                                 g.ver_dropdown_hover = -1;
-                                if (vcount > 0 && !version_eq(vtags[0], g_cfg.local_version)) {
+                                if (local_is_beta() || (vcount > 0 && !version_eq(vtags[0], g_cfg.local_version))) {
                                     start_version_switch("latest");
                                 }
                                 need_draw = 1;
                                 break;
-                            } else if (row >= 0 && row < show_n && vcount > 0 && r_idx >= 1 && r_idx <= vcount) {
-                                const char *chosen = vtags[r_idx - 1];
+                            } else if (row >= 0 && row < show_n && r_idx == 1) {
+                                save_pinned_version("beta");
+                                g.ver_dropdown_open = 0;
+                                g.ver_dropdown_hover = -1;
+                                start_version_switch("beta");
+                                need_draw = 1;
+                                break;
+                            } else if (row >= 0 && row < show_n && vcount > 0 && r_idx >= VERSION_FIXED_ROWS &&
+                                       r_idx < VERSION_FIXED_ROWS + vcount) {
+                                const char *chosen = vtags[r_idx - VERSION_FIXED_ROWS];
                                 save_pinned_version(chosen);
                                 g.ver_dropdown_open = 0;
                                 g.ver_dropdown_hover = -1;

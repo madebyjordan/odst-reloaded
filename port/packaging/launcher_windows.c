@@ -47,8 +47,11 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 #define IDC_BTN_UPDATE    1013
 #define IDC_LNK_NOTES     1014
 #define IDC_CHK_ORIGINAL  1015
+#define IDC_SEL_VERSION   1016
 #define IDM_PROF_BASE     2000
 #define IDM_PROF_NEW      2100
+#define IDM_CHAN_RELEASE  2200  // the Version box's list: "Release", then "Beta"
+#define IDM_CHAN_BETA     2201
 
 #define WM_APP_PROGRESS (WM_APP + 1)
 #define WM_APP_DONE     (WM_APP + 2)
@@ -66,6 +69,10 @@ enum { UPDATE_IDLE, UPDATE_STARTING, UPDATE_DOWNLOADING, UPDATE_INSTALLING };
 #define CMD_CAP 12288
 #define GAMERTAG_MAX 15
 #define PROFILE_LIST_MAX 64
+
+// The versions a copy can follow: the releases, or the public beta (the repository's pre-releases). A copy
+// whose choice was never made follows the beta when it runs a beta build, and the releases otherwise.
+enum { CHANNEL_UNSET, CHANNEL_RELEASE, CHANNEL_BETA };
 
 typedef struct {
     wchar_t here_dir[PATH_CAP];
@@ -95,6 +102,7 @@ typedef struct {
     int     do_update; // 0 = auto, 1 = force, -1 = no
     int     just_updated; // this launcher was started by the update that installed it
     int     offer_update; // look for a newer version once the window is open, and offer it there
+    int     channel;      // the version this copy follows, as chosen: one of CHANNEL_*
     int     jobs;
 } LauncherConfig;
 
@@ -142,6 +150,8 @@ typedef struct {
     int      notes_scroll; // how far down they are scrolled, in pixels
     volatile int updating; // it is being installed now: one of UPDATE_*
     HANDLE   update_cancel; // set to ask the updater to stop
+    int      switching;   // another version was chosen: what the look for it finds is installed at once
+    int      look_again;  // a version was chosen while a look was under way: look again when it is over
 
     int      progress_pending;
     int      busy;
@@ -478,6 +488,9 @@ static void load_launcher_prefs(void) {
             } else if (strncmp(line, "original_shaders=", 17) == 0) {
                 if (!g_cfg.original_shaders_from_cli)
                     g_cfg.original_shaders = (atoi(line + 17) != 0);
+            } else if (strncmp(line, "channel=", 8) == 0) {
+                g_cfg.channel = strcmp(line + 8, "beta") == 0 ? CHANNEL_BETA :
+                                strcmp(line + 8, "release") == 0 ? CHANNEL_RELEASE : CHANNEL_UNSET;
             } else if (strncmp(line, "disc_path=", 10) == 0) {
                 wchar_t path[PATH_CAP];
                 if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, line + 10, -1, path, PATH_CAP))
@@ -568,6 +581,8 @@ static int write_launcher_prefs(const wchar_t *path, const wchar_t *disc) {
             g_cfg.profile_name[0] ? g_cfg.profile_name : "Player 1",
             g_cfg.skip_launcher ? 1 : 0,
             g_cfg.original_shaders ? 1 : 0) >= 0;
+    if (g_cfg.channel != CHANNEL_UNSET)
+        ok = ok && fprintf(f, "channel=%s\n", g_cfg.channel == CHANNEL_BETA ? "beta" : "release") >= 0;
     if (disc[0]) {
         char utf8[PATH_CAP * 4];
         ok = ok && WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, disc, -1,
@@ -1620,6 +1635,12 @@ static int updater_path(wchar_t ps1[PATH_CAP]) {
     return join_path(ps1, PATH_CAP, g_cfg.bin_dir, L"update.ps1") && file_exists(ps1);
 }
 
+// Whether this copy follows the beta.
+static int follows_beta(void) {
+    if (g_cfg.channel != CHANNEL_UNSET) return g_cfg.channel == CHANNEL_BETA;
+    return wcsstr(g_cfg.local_version, L"-beta.") != NULL;
+}
+
 // What a look for a newer release found: its version and, in plain text, what its release notes say.
 typedef struct {
     wchar_t version[64];
@@ -1713,6 +1734,10 @@ static int run_update_script(int force, int report, int check_only, const wchar_
     if (force) argv[n++] = L"-Force";
     if (report) argv[n++] = L"-Report";
     if (check_only) argv[n++] = L"-CheckOnly";
+    if (follows_beta()) {
+        argv[n++] = L"-Channel";
+        argv[n++] = L"beta";
+    }
     if (cancel_event) {
         argv[n++] = L"-CancelEvent";
         argv[n++] = cancel_event;
