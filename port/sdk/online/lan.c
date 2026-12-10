@@ -1179,9 +1179,7 @@ PORT_MS_ABI void port_net_trace(const char *text)
 
 PORT_MS_ABI void port_net_note(const char *text)
 {
-    lan_text t = { { 0 }, 0 };
-    text_add(&t, text);
-    lan_log(&t);
+    lan_host_log(text); // not a lan_text: the game's network report lines are longer than one
 }
 
 static void peer_set_status(lan_peer *peer, u8 status)

@@ -99,6 +99,7 @@
 #include "game/game_simulation_predicates.h"
 #if !defined(_XBOX) || defined(__clang__)
 #include "networking/simulation_survival_state.h"
+#include "networking/simulation_netstats.h"
 #endif
 class c_async_double_buffer;
 class c_simulation_watcher;
@@ -406,6 +407,9 @@ static __forceinline bool simulation_dispose_main_game_reset_in_progress()
 // @address 0x39f5b0 ?simulation_dispose_from_old_map@@YAXXZ
 void simulation_dispose_from_old_map()
 {
+#if !defined(_XBOX) || defined(__clang__)
+    simulation_netstats_game_over();
+#endif
     c_voice_observer *voice = &g_voice_observer;
     for (long i = 0; i < 16; ++i)
         voice->m_player_push_to_talk_sound_index[i] = -1;
@@ -1353,6 +1357,7 @@ void simulation_update(void)
   simulation_update_synchronous_stall_state();
   simulation_survival_state_send();
   simulation_survival_state_apply();
+  simulation_netstats_update();
 #endif
 }
 
