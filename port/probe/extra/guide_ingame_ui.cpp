@@ -504,7 +504,7 @@ static void text_bitmap(const s_frame *frame, const wchar_t *string, long font, 
 
 const int k_hd_atlas_width = 2048;
 const int k_hd_atlas_height = 2048;
-const int k_hd_atlas_entries = 2048;
+const int k_hd_atlas_entries = 8192;
 const int k_hd_max_pixel_height = 192;
 
 static const s_font_header *sdf_font_header()
@@ -715,10 +715,9 @@ static bool sdf_glyph(uint32_t pixel_height, uint32_t codepoint, s_port_hd_glyph
 
 struct s_hd_atlas_glyph
 {
-    uint32_t key;
-    float ink_center_x;
+    uint64_t key;
     s_port_hd_glyph glyph;
-    float advance;
+    float advance; // an SDF glyph's, for the Guide's own text
     int x, y;
     bool missing;
 };
@@ -739,6 +738,11 @@ static s_hd_atlas g_hd_atlas, g_sdf_atlas;
 // Retry a failed atlas allocation after a delay instead of once per glyph.
 const unsigned long k_hd_atlas_retry_milliseconds = 10000;
 
+// The HD atlas holds coverage the way the game's own glyph cache does (_bitmap_format_a4r4g4b4_font, every channel
+// GPUSIGN_GAMMA): fetching degammas it, so text blends into the gamma render target as the game's own text does. The SDF
+// atlas holds distances, read as they are.
+const D3DFORMAT k_hd_atlas_format = (D3DFORMAT)(D3DFMT_A8R8G8B8 | 0x1fe00);
+
 static bool create_hd_atlas_texture(s_hd_atlas &atlas, const char *name)
 {
     if (atlas.texture)
@@ -746,8 +750,8 @@ static bool create_hd_atlas_texture(s_hd_atlas &atlas, const char *name)
     const unsigned long now = GetTickCount();
     if (atlas.failed_at != 0 && now - atlas.failed_at < k_hd_atlas_retry_milliseconds)
         return false;
-    atlas.texture = static_cast<IDirect3DTexture9 *>(D3DDevice_CreateTexture(k_hd_atlas_width,
-        k_hd_atlas_height, 1, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, D3DRTYPE_TEXTURE));
+    atlas.texture = static_cast<IDirect3DTexture9 *>(D3DDevice_CreateTexture(k_hd_atlas_width, k_hd_atlas_height,
+        1, 1, 0, &atlas == &g_hd_atlas ? k_hd_atlas_format : D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, D3DRTYPE_TEXTURE));
     if (atlas.texture) {
         atlas.failed_at = 0;
         return true;
@@ -778,62 +782,11 @@ static bool prepare_hd_atlas(s_hd_atlas &atlas)
     return true;
 }
 
-struct s_glyph_ink_sum
-{
-    double mass, sx;
-
-    void add(unsigned int alpha, int x)
-    {
-        mass += alpha;
-        sx += alpha * x;
-    }
-
-    float center_x() const
-    {
-        return mass ? (float)(sx / mass + 0.5) : 0.0f;
-    }
-};
-
-// Magnifying the retail alpha mask softens a stem on both sides. The sharp atlas
-// needs a fractional inset to reproduce that apparent weight. The 1440p body
-// and title captures fit about half and two thirds of an atlas texel, respectively.
-static uint8_t hd_edge_coverage(const uint8_t *alpha, int width, int height, int x, int y, unsigned int inset)
-{
-    const int i = y * width + x;
-    if (!inset)
-        return alpha[i];
-    unsigned int neighbor = 0;
-    if (x > 0 && x + 1 < width && y > 0 && y + 1 < height) {
-        neighbor = MIN(alpha[i - 1], alpha[i + 1]);
-        neighbor = MIN(neighbor, alpha[i - width]);
-        neighbor = MIN(neighbor, alpha[i + width]);
-        neighbor = MIN(neighbor, alpha[i]);
-    }
-    return (uint8_t)((alpha[i] * (256 - inset) + neighbor * inset + 128) >> 8);
-}
-
-// The ODST strikes use six decoded alpha levels. Keep intermediate HD
-// coverage continuous while matching the measured transition at a stem edge.
-static uint8_t agency_edge_coverage(uint8_t value)
-{
-    static const uint8_t area[] = {0, 64, 79, 106, 120, 132, 145, 155, 168, 204, 219, 255};
-    static const uint8_t alpha[] = {0, 0, 119, 119, 136, 136, 187, 187, 204, 204, 255, 255};
-    if (value == 0 || value == 255)
-        return value;
-    for (int i = 1; i < NUMBEROF(area); ++i) {
-        if (value <= area[i]) {
-            const int span = area[i] - area[i - 1];
-            return alpha[i - 1] + ((value - area[i - 1]) * (alpha[i] - alpha[i - 1]) + span / 2) / span;
-        }
-    }
-    return 255;
-}
-
 // The cache entry for `key`: *found says it already holds the key, otherwise it is a free entry to fill. NULL when
 // the atlas is full.
-static s_hd_atlas_glyph *hd_atlas_entry(s_hd_atlas &atlas, uint32_t key, bool *found)
+static s_hd_atlas_glyph *hd_atlas_entry(s_hd_atlas &atlas, uint64_t key, bool *found)
 {
-    const uint32_t start = (key * 2654435761u) >> 21;
+    const uint32_t start = (uint32_t)((key * 0x9e3779b97f4a7c15ull) >> 40);
     s_hd_atlas_glyph *entry = NULL;
     *found = false;
     for (uint32_t i = 0; i < k_hd_atlas_entries; i++) {
@@ -883,10 +836,19 @@ static uint32_t *hd_atlas_place(s_hd_atlas &atlas, int width, int height, int *x
     return static_cast<uint32_t *>(lock.pBits);
 }
 
-static const s_hd_atlas_glyph *hd_atlas_glyph(s_hd_atlas &atlas, bool sdf, e_port_hd_font_family family, uint32_t pixel_height, uint32_t codepoint)
+// A text glyph's key: its family, codepoint, size in 64ths of a pixel per em and pen phase.
+static uint64_t hd_glyph_key(e_port_hd_font_family family, uint32_t ppem_x64, uint32_t ppem_y64, uint32_t phase,
+    uint32_t codepoint)
 {
-    // Both backends accept BMP codepoints and heights up to 192 pixels.
-    const uint32_t key = ((uint32_t)family << 24) | (pixel_height << 16) | codepoint;
+    return (uint64_t)(family + 1) << 56 | (uint64_t)phase << 48 | (uint64_t)ppem_x64 << 32 | (uint64_t)ppem_y64 << 16 |
+        codepoint;
+}
+
+static const s_hd_atlas_glyph *hd_atlas_glyph(s_hd_atlas &atlas, bool sdf, e_port_hd_font_family family,
+    uint32_t ppem_x64, uint32_t ppem_y64, uint32_t phase, uint32_t codepoint)
+{
+    // Sizes up to 192 pixels per em and BMP codepoints.
+    const uint64_t key = hd_glyph_key(family, ppem_x64, ppem_y64, phase, codepoint);
     bool found;
     s_hd_atlas_glyph *entry = hd_atlas_entry(atlas, key, &found);
     if (!entry || found)
@@ -894,20 +856,13 @@ static const s_hd_atlas_glyph *hd_atlas_glyph(s_hd_atlas &atlas, bool sdf, e_por
 
     static uint8_t coverage[4 * k_hd_max_pixel_height * k_hd_max_pixel_height];
     s_port_hd_glyph glyph;
-    float advance;
-    if (sdf) {
-        if (!sdf_glyph(pixel_height, codepoint, &glyph, &advance, coverage, sizeof(coverage))) {
-            entry->key = key;
-            entry->missing = true;
-            return NULL;
-        }
-    } else {
-        if (!port_hd_font_glyph(family, pixel_height, codepoint, &glyph, coverage, sizeof(coverage))) {
-            entry->key = key;
-            entry->missing = true;
-            return NULL;
-        }
-        advance = (float)glyph.advance_x;
+    float advance = 0.0f;
+    if (sdf ? !sdf_glyph(ppem_y64 / 64, codepoint, &glyph, &advance, coverage, sizeof(coverage))
+            : !port_hd_font_render(family, ppem_x64 / 64.0f, ppem_y64 / 64.0f, (float)phase / k_port_hd_pen_phases,
+                  codepoint, &glyph, coverage, sizeof(coverage))) {
+        entry->key = key;
+        entry->missing = true;
+        return NULL;
     }
     if (glyph.width > 0 && glyph.height > 0) {
         const int width = glyph.width + 2, height = glyph.height + 2;
@@ -916,27 +871,13 @@ static const s_hd_atlas_glyph *hd_atlas_glyph(s_hd_atlas &atlas, bool sdf, e_por
         uint32_t *dest = hd_atlas_place(atlas, width, height, &tile_x, &tile_y, &pitch);
         if (!dest)
             return NULL;
-        const unsigned int inset = MIN(168u, (pixel_height * 256u + 34u) / 68u);
-        s_glyph_ink_sum ink = {};
         for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++) {
-                uint32_t alpha = 0;
-                if (x > 0 && x < width - 1 && y > 0 && y < height - 1) {
-                    if (sdf) {
-                        alpha = coverage[(y - 1) * glyph.width + x - 1];
-                    } else {
-                        if (family == PORT_HD_FONT_AGENCY)
-                            alpha = agency_edge_coverage(coverage[(y - 1) * glyph.width + x - 1]);
-                        else
-                            alpha = hd_edge_coverage(coverage, glyph.width, glyph.height, x - 1, y - 1, inset);
-                        ink.add(alpha, x - 1);
-                    }
-                }
-                dest[XGAddress2DTiledOffset(tile_x + x, tile_y + y, pitch, sizeof(*dest))] =
-                    (alpha << 24) | 0x00ffffffu;
+                const uint32_t alpha = x > 0 && x < width - 1 && y > 0 && y < height - 1
+                    ? coverage[(y - 1) * glyph.width + x - 1] : 0;
+                dest[XGAddress2DTiledOffset(tile_x + x, tile_y + y, pitch, sizeof(*dest))] = (alpha << 24) | 0x00ffffffu;
             }
         atlas.texture->UnlockRect(0);
-        entry->ink_center_x = ink.center_x();
         entry->x = tile_x + 1;
         entry->y = tile_y + 1;
     }
@@ -949,18 +890,29 @@ static const s_hd_atlas_glyph *hd_atlas_glyph(s_hd_atlas &atlas, bool sdf, e_por
 // A keyboard and mouse prompt (keycap.h) at an exact pixel size: port/tools/generate_keycap.py's design drawn at the
 // screen's resolution, a tan frame over a faint tan fill with the key's name in capitals in Conduit.
 const int k_keycap_max_width = 1023;
+const int k_keycap_max_legend = 16;
 const float k_keycap_color[3] = { 0xd9 / 255.0f, 0xc5 / 255.0f, 0x90 / 255.0f };
 const float k_keycap_cap_height = 0.5f;    // of the key's height (14 of 28)
 const float k_keycap_frame = 0.025f;       // of the key's height, at least a pixel
-const float k_keycap_fill_opacity = 0.27f; // shows as about 20% once blended
+const float k_keycap_fill_opacity = 0.2f;
 const float k_conduit_cap_height = 0.849f; // of an em (halo3.otf's OS/2 cap height)
-// The HD atlas is read in linear light: a texel's color and coverage show at about x^(1/1.75). Raising them by it first
-// shows the design's own color and opacity. The retail glyph cache that draws the baked strikes shows them as they are.
-const float k_keycap_linear = 1.75f;
 
 static unsigned int keycap_legend_character(char c)
 {
     return (unsigned char)(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
+}
+
+// The coverage of a legend glyph whose pen is at `pen` pixels, and its left edge's whole pixel.
+static bool keycap_legend_glyph(float ppem, float pen, unsigned int character, s_port_hd_glyph *glyph, int *left,
+    uint8_t *coverage, uint32_t capacity)
+{
+    const float whole = floorf(pen);
+    const int phase = (int)((pen - whole) * k_port_hd_pen_phases + 0.5f);
+    if (!port_hd_font_render(PORT_HD_FONT_CONDUIT, ppem, ppem, (float)phase / k_port_hd_pen_phases, character, glyph,
+            coverage, capacity))
+        return false;
+    *left = (int)whole + glyph->bearing_x;
+    return glyph->width > 0 && glyph->height > 0;
 }
 
 static const s_hd_atlas_glyph *hd_atlas_keycap(s_hd_atlas &atlas, unsigned int character, int width, int height)
@@ -968,47 +920,54 @@ static const s_hd_atlas_glyph *hd_atlas_keycap(s_hd_atlas &atlas, unsigned int c
     const char *label = port_keycap_label(character);
     if (!label || width <= 0 || width > k_keycap_max_width || height <= 0 || height > k_hd_max_pixel_height)
         return NULL;
-    // Glyph keys keep their family, below 16, in the top byte. Every color of a key looks the same.
-    const uint32_t key = 0xf0000000u | ((uint32_t)height << 20) | ((uint32_t)width << 10) |
+    // Text glyph keys keep their family, from 1, in the top byte. Every color of a key looks the same.
+    const uint64_t key = 0xffull << 56 | ((uint64_t)height << 20) | ((uint64_t)width << 10) |
         ((character - k_keycap_first) % k_keycap_stride);
     bool found;
     s_hd_atlas_glyph *entry = hd_atlas_entry(atlas, key, &found);
     if (!entry || found)
         return entry;
 
-    // The legend's coverage, its cap height centered on the key.
+    // The legend in the font's own spacing, its ink centered on the key and its cap height centered on the key.
     static uint8_t legend[k_keycap_max_width * k_hd_max_pixel_height];
     static uint8_t coverage[4 * k_hd_max_pixel_height * k_hd_max_pixel_height];
     memset(legend, 0, (size_t)width * height);
     const float cap = height * k_keycap_cap_height;
-    const uint32_t ppem = (uint32_t)(cap / k_conduit_cap_height + 0.5f);
-    int pen = 0, left = width, right = 0;
-    for (const char *c = label; *c; c++) {
+    const float ppem = cap / k_conduit_cap_height;
+    float pens[k_keycap_max_legend];
+    int count = 0, left = width, right = 0;
+    float pen = 0.0f;
+    for (const char *c = label; *c && count < k_keycap_max_legend; c++, count++) {
+        const unsigned int code = keycap_legend_character(*c);
+        if (count > 0)
+            pen += port_hd_font_kerning(PORT_HD_FONT_CONDUIT, keycap_legend_character(c[-1]), code) * ppem;
+        pens[count] = pen;
+        float advance = 0.0f;
+        port_hd_font_advance(PORT_HD_FONT_CONDUIT, code, &advance);
+        pen += advance * ppem;
         s_port_hd_glyph glyph;
-        if (!port_hd_font_glyph(PORT_HD_FONT_CONDUIT, ppem, keycap_legend_character(*c), &glyph, coverage, sizeof(coverage)))
-            continue;
-        if (glyph.width > 0 && glyph.height > 0) {
-            left = MIN(left, pen + glyph.bearing_x);
-            right = MAX(right, pen + glyph.bearing_x + glyph.width);
+        int x;
+        if (keycap_legend_glyph(ppem, pens[count], code, &glyph, &x, coverage, sizeof(coverage))) {
+            left = MIN(left, x);
+            right = MAX(right, x + glyph.width);
         }
-        pen += glyph.advance_x;
     }
+    // Whole pixels, so each glyph keeps the phase it was measured at.
     const int origin = (width - (right - left)) / 2 - left;
     const int baseline = (int)((height + cap) * 0.5f + 0.5f);
-    pen = 0;
-    for (const char *c = label; *c && left < right; c++) {
+    for (int i = 0; i < count && left < right; i++) {
         s_port_hd_glyph glyph;
-        if (!port_hd_font_glyph(PORT_HD_FONT_CONDUIT, ppem, keycap_legend_character(*c), &glyph, coverage, sizeof(coverage)))
+        int x;
+        if (!keycap_legend_glyph(ppem, pens[i], keycap_legend_character(label[i]), &glyph, &x, coverage, sizeof(coverage)))
             continue;
         for (int y = 0; y < glyph.height; y++) {
             const int ty = baseline - glyph.bearing_y + y;
-            for (int x = 0; x < glyph.width && ty >= 0 && ty < height; x++) {
-                const int tx = origin + pen + glyph.bearing_x + x;
+            for (int gx = 0; gx < glyph.width && ty >= 0 && ty < height; gx++) {
+                const int tx = origin + x + gx;
                 if (tx >= 0 && tx < width)
-                    legend[ty * width + tx] = MAX(legend[ty * width + tx], coverage[y * glyph.width + x]);
+                    legend[ty * width + tx] = MAX(legend[ty * width + tx], coverage[y * glyph.width + gx]);
             }
         }
-        pen += glyph.advance_x;
     }
 
     int tile_x, tile_y;
@@ -1017,9 +976,8 @@ static const s_hd_atlas_glyph *hd_atlas_keycap(s_hd_atlas &atlas, unsigned int c
     if (!dest)
         return NULL;
     const float frame = MAX(1.0f, height * k_keycap_frame);
-    const uint32_t color = (uint32_t)(powf(k_keycap_color[0], k_keycap_linear) * 255.0f + 0.5f) << 16 |
-        (uint32_t)(powf(k_keycap_color[1], k_keycap_linear) * 255.0f + 0.5f) << 8 |
-        (uint32_t)(powf(k_keycap_color[2], k_keycap_linear) * 255.0f + 0.5f);
+    const uint32_t color = (uint32_t)(k_keycap_color[0] * 255.0f + 0.5f) << 16 |
+        (uint32_t)(k_keycap_color[1] * 255.0f + 0.5f) << 8 | (uint32_t)(k_keycap_color[2] * 255.0f + 0.5f);
     for (int y = 0; y < height + 2; y++)
         for (int x = 0; x < width + 2; x++) {
             float alpha = 0.0f;
@@ -1029,7 +987,7 @@ static const s_hd_atlas_glyph *hd_atlas_keycap(s_hd_atlas &atlas, unsigned int c
                 const float fill_y = MIN(y - frame, height - frame - (y - 1));
                 const float fill = clamp(fill_x, 0.0f, 1.0f) * clamp(fill_y, 0.0f, 1.0f);
                 const float ink = legend[(y - 1) * width + x - 1] / 255.0f;
-                alpha = powf(ink + (1.0f - ink) * (1.0f - fill + fill * k_keycap_fill_opacity), k_keycap_linear);
+                alpha = ink + (1.0f - ink) * (1.0f - fill + fill * k_keycap_fill_opacity);
             }
             // The transparent border keeps the key's color, so filtering never darkens its edge.
             dest[XGAddress2DTiledOffset(tile_x + x, tile_y + y, pitch, sizeof(*dest))] =
@@ -1104,7 +1062,8 @@ static bool layout_sdf_text(const s_frame *frame, const wchar_t *string, long fo
             measure_bitmap(frame, button, font, 0.0f, &character.advance, &button_height);
             character.advance *= frame->scale;
         } else {
-            character.entry = hd_atlas_glyph(g_sdf_atlas, true, PORT_HD_FONT_CONDUIT, pixel_height, code);
+            character.entry = hd_atlas_glyph(g_sdf_atlas, true, PORT_HD_FONT_CONDUIT, pixel_height * 64,
+                pixel_height * 64, 0, code);
             if (!character.entry)
                 return false;
             character.advance = character.entry->advance;
@@ -2489,18 +2448,7 @@ void port_ui_hd_text_reserve_atlases()
     create_hd_atlas_texture(g_sdf_atlas, "SDF");
 }
 
-float port_ui_retail_glyph_center_x(const unsigned short *pixels, int width, int height)
-{
-    s_glyph_ink_sum ink = {};
-    for (int y = 0; y < height; ++y)
-        for (int x = 0; x < width; ++x)
-            ink.add(pixels[y * width + x] >> 12, x);
-    return ink.center_x();
-}
-
-// At native ppem the public glyph is grid fitted. At other resolutions the
-// private alias keeps the physical strike's optical size, even if two strikes
-// end up at the same atlas height. The alias is part of the atlas cache key.
+// Agency's private glyphs keep each retail strike's optical size (its proportions at that size), at any resolution.
 static unsigned int agency_optical_codepoint(int strike_size, unsigned int codepoint)
 {
     unsigned int block;
@@ -2526,23 +2474,27 @@ static unsigned int agency_optical_codepoint(int strike_size, unsigned int codep
     return 0xe000 + block * 0x200 + slot;
 }
 
-D3DTexture *port_ui_hd_text_glyph(e_port_hd_font_family family, int strike_size, unsigned int pixel_height, unsigned int codepoint,
-    s_port_ui_hd_glyph *out_glyph, real_rectangle2d *uv)
+unsigned int port_ui_hd_text_codepoint(e_port_hd_font_family family, int strike_size, unsigned int codepoint)
 {
-    if (!g_hd_atlas.texture || !pixel_height || pixel_height > k_hd_max_pixel_height || codepoint > 0xffffu)
+    return family == PORT_HD_FONT_AGENCY ? agency_optical_codepoint(strike_size, codepoint) : codepoint;
+}
+
+D3DTexture *port_ui_hd_text_glyph(e_port_hd_font_family family, int strike_size, float ppem_x, float ppem_y, int phase,
+    unsigned int codepoint, s_port_ui_hd_glyph *out_glyph, real_rectangle2d *uv)
+{
+    const uint32_t ppem_x64 = (uint32_t)(ppem_x * 64.0f + 0.5f), ppem_y64 = (uint32_t)(ppem_y * 64.0f + 0.5f);
+    if (!g_hd_atlas.texture || !ppem_x64 || !ppem_y64 || ppem_x64 > k_hd_max_pixel_height * 64 ||
+        ppem_y64 > k_hd_max_pixel_height * 64 || codepoint > 0xffffu || phase < 0 || phase >= k_port_hd_pen_phases)
         return NULL;
-    if (family == PORT_HD_FONT_AGENCY && pixel_height != (unsigned int)strike_size)
-        codepoint = agency_optical_codepoint(strike_size, codepoint);
-    const s_hd_atlas_glyph *entry = hd_atlas_glyph(g_hd_atlas, false, family, pixel_height, codepoint);
+    const s_hd_atlas_glyph *entry = hd_atlas_glyph(g_hd_atlas, false, family, ppem_x64, ppem_y64, (uint32_t)phase,
+        port_ui_hd_text_codepoint(family, strike_size, codepoint));
     if (!entry || !entry->glyph.width || !entry->glyph.height)
         return NULL;
 
     out_glyph->width = entry->glyph.width;
     out_glyph->height = entry->glyph.height;
-    out_glyph->bearing_y = entry->glyph.bearing_y;
-    out_glyph->ink_center_x = entry->ink_center_x;
     out_glyph->bearing_x = entry->glyph.bearing_x;
-    out_glyph->advance = entry->advance;
+    out_glyph->bearing_y = entry->glyph.bearing_y;
     uv->x0 = (float)entry->x / k_hd_atlas_width;
     uv->x1 = (float)(entry->x + entry->glyph.width) / k_hd_atlas_width;
     uv->y0 = (float)entry->y / k_hd_atlas_height;

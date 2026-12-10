@@ -197,10 +197,6 @@ target_compile_options(halo3_runtime PRIVATE -fms-extensions -fno-builtin -inclu
 if(HALO3_PORT_TARGET STREQUAL "linux")
   # The game's MS-ABI code keeps the stack 4-byte aligned; the System V ABI promises 16. Host code realigns on entry.
   target_compile_options(halo3_runtime PRIVATE -mstackrealign)
-  # Only the host ABI sees FreeType's headers. The shared library is optional at run time.
-  find_path(HALO3_FREETYPE_INCLUDE_DIR ft2build.h PATH_SUFFIXES freetype2 REQUIRED)
-  set_source_files_properties("${HALO3_PORT}/sdk/runtime/hd_font_linux.c"
-    PROPERTIES INCLUDE_DIRECTORIES "${HALO3_FREETYPE_INCLUDE_DIR}")
 endif()
 
 # Load-time data conversion (port/data: cache-file byte order, Xenos texture untiling and transcoding): host C++ for

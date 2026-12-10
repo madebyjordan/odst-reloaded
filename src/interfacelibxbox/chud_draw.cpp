@@ -2001,9 +2001,9 @@ static void chud_draw_hd_characters(D3DDevice *device, const s_widget_geometry *
             continue;
         real_rectangle2d position = { vertices[0].position.x, vertices[2].position.x,
                                       vertices[0].position.y, vertices[2].position.y };
-        float scale = screen_scale * (position.y1 - position.y0) / (texels.y1 - texels.y0);
+        // HUD text is drawn through its widget's transform, off the pixel grid.
         real_rectangle2d uv;
-        textures[i] = port_hd_place_glyph(slot, scale, &position, &texels, &uv);
+        textures[i] = port_hd_place_glyph(slot, screen_scale, screen_scale, false, &position, &texels, &uv);
         if (textures[i]) {
             vertices[0].position.x = vertices[3].position.x = position.x0;
             vertices[1].position.x = vertices[2].position.x = position.x1;

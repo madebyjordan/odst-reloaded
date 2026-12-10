@@ -8,6 +8,7 @@
 typedef __UINT8_TYPE__ uint8_t;
 typedef __UINT32_TYPE__ uint32_t;
 typedef __INT32_TYPE__ int32_t;
+typedef __UINT64_TYPE__ uint64_t;
 #endif
 #include "port_abi.h"
 #include "../include/port_hd_font_family.h"
@@ -16,21 +17,22 @@ typedef __INT32_TYPE__ int32_t;
 extern "C" {
 #endif
 
-// Host-only accessor for the embedded OpenType data.
-const uint8_t *port_hd_font_data(e_port_hd_font_family family, uint32_t *length);
-
+// A rasterized glyph: its coverage's size in pixels, the coverage's left edge right of the whole pixel the pen is in and
+// its top row above the baseline.
 typedef struct s_port_hd_glyph {
-    int32_t width, height, bearing_x, bearing_y, advance_x;
+    int32_t width, height, bearing_x, bearing_y;
 } s_port_hd_glyph;
 
-// Called on the presenting thread. Returns zero when HD text is disabled or unavailable.
+// Zero when HD text is disabled or no HD font loaded.
 PORT_MS_ABI int port_hd_font_available(void);
-// pixel_height is pixels per em. Metrics are in pixels, with a negative descender.
-// Glyph coverage is tightly packed, top row first.
-PORT_MS_ABI int port_hd_font_metrics(e_port_hd_font_family family, uint32_t pixel_height,
-                                     int32_t *out_ascender, int32_t *out_descender, int32_t *out_line_height);
-PORT_MS_ABI int port_hd_font_glyph(e_port_hd_font_family family, uint32_t pixel_height, uint32_t codepoint,
-                                   s_port_hd_glyph *out, uint8_t *alpha_buf, uint32_t alpha_buf_size);
+// The font's own spacing, in ems: a glyph's advance (zero when the font has no glyph for the codepoint) and the kerning
+// between a pair.
+PORT_MS_ABI int port_hd_font_advance(e_port_hd_font_family family, uint32_t codepoint, float *out_advance);
+PORT_MS_ABI float port_hd_font_kerning(e_port_hd_font_family family, uint32_t first, uint32_t second);
+// The glyph's coverage at ppem_x by ppem_y pixels per em, its pen shift_x of a pixel right of a whole pixel. Coverage is
+// tightly packed, top row first. Zero when the font has no glyph or the coverage does not fit alpha_size.
+PORT_MS_ABI int port_hd_font_render(e_port_hd_font_family family, float ppem_x, float ppem_y, float shift_x,
+                                    uint32_t codepoint, s_port_hd_glyph *out, uint8_t *alpha, uint32_t alpha_size);
 
 #ifdef __cplusplus
 }

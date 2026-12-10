@@ -32,6 +32,9 @@
 #include "text/draw_string.h"
 #include "cseries/cseries_wrapped.h"
 #include "text/utf32_range_types.h"
+#if !defined(_XBOX) || defined(__clang__)
+#include "../../port/probe/extra/hd_text_atlas.h"
+#endif
 
 struct s_user_interface_shared_globals;
 #include "interface/interface_constants.h"
@@ -720,6 +723,17 @@ c_draw_string::s_line_results c_draw_string::build_one_line_of_text_to_draw(
                 float bearing = scale * character->bearing;
                 float advance = scale * character->advance;
                 float width = scale * character->advance;
+#if !defined(_XBOX) || defined(__clang__)
+                // HD text is spaced by the HD font's own advance and kerning. The strike's advance runs from its
+                // bitmap, which sits its bearing right of the pen.
+                s_port_hd_text_spacing hd;
+                if (port_hd_text_spacing(m_font_header, parse_state->previous_character.character,
+                        parse_state->character.character, &hd))
+                {
+                    kerning = scale * hd.kerning;
+                    advance = width = scale * hd.advance - bearing;
+                }
+#endif
                 if (parse_state->can_break_line)
                 {
                     break_index = line_index;
@@ -927,6 +941,16 @@ void c_draw_string::draw_partial(c_font_cache *font_cache, s_parse_string_state 
                     float kerning = get_scale_internal() *
                         (float)font_get_kerning_pair_offset(m_font_header, parse_state->previous_character.character, glyph_code);
                     float bearing = get_scale_internal() * (float)font_character->bearing;
+#if !defined(_XBOX) || defined(__clang__)
+                    // From this pen to the next; HD text is spaced by the HD font's own advance and kerning.
+                    float pen_advance = get_scale_internal() * (float)font_character->advance + bearing;
+                    s_port_hd_text_spacing hd;
+                    if (port_hd_text_spacing(m_font_header, parse_state->previous_character.character, glyph_code, &hd))
+                    {
+                        kerning = get_scale_internal() * hd.kerning;
+                        pen_advance = get_scale_internal() * hd.advance;
+                    }
+#endif
                     float x = m_cursor.x + bearing + kerning;
                     float y = m_cursor.y - get_scale_internal() * (float)font_character->top;
 #if !defined(_XBOX) || defined(__clang__)
@@ -986,7 +1010,11 @@ void c_draw_string::draw_partial(c_font_cache *font_cache, s_parse_string_state 
                             draw_character(font_cache, m_font_id, glyph, pixel, shadow_pixel, x, y, tx, ty, width, height);
                         }
                     }
+#if !defined(_XBOX) || defined(__clang__)
+                    m_cursor.x += pen_advance + kerning;
+#else
                     m_cursor.x += get_scale_internal() * (float)font_character->advance + bearing + kerning;
+#endif
                 }
             }
         }
