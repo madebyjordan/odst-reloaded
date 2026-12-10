@@ -3910,13 +3910,23 @@ static int launch_game(void) {
     }
 
     // Graphical launch (double-clicked AppImage / Flatpak menu): log output to $DATA_DIR/halo3-odst.log
-    // (preserving the previous session as halo3-odst.prev.log) and report immediate startup errors.
+    // (keeping the last five sessions' logs, newest first, as halo3-odst.1.log to halo3-odst.5.log) and report
+    // immediate startup errors.
     char log_path[PATH_CAP];
-    char prev_log_path[PATH_CAP];
     join_path(log_path, sizeof(log_path), g_cfg.data_dir, "halo3-odst.log");
-    join_path(prev_log_path, sizeof(prev_log_path), g_cfg.data_dir, "halo3-odst.prev.log");
-    if (file_exists(log_path))
-        (void)rename(log_path, prev_log_path);
+    for (int i = 5; i >= 1; --i) {
+        char from[PATH_CAP], to[PATH_CAP], name[32];
+        snprintf(name, sizeof(name), "halo3-odst.%d.log", i);
+        join_path(to, sizeof(to), g_cfg.data_dir, name);
+        if (i == 1) {
+            snprintf(from, sizeof(from), "%s", log_path);
+        } else {
+            snprintf(name, sizeof(name), "halo3-odst.%d.log", i - 1);
+            join_path(from, sizeof(from), g_cfg.data_dir, name);
+        }
+        if (file_exists(from))
+            (void)rename(from, to);
+    }
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
 

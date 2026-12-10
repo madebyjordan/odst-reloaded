@@ -1916,6 +1916,20 @@ static int launch_game(void) {
     if (!g_cfg.headless) {
         wchar_t log_path[PATH_CAP];
         join_path(log_path, PATH_CAP, g_cfg.data_dir, L"halo3-odst.log");
+        // The last five sessions' logs are kept, newest first, as halo3-odst.1.log to halo3-odst.5.log, so a
+        // player can still send the log of a game that went wrong after playing again.
+        for (int i = 5; i >= 1; --i) {
+            wchar_t from[PATH_CAP], to[PATH_CAP], name[32];
+            format_wide(name, 32, L"halo3-odst.%d.log", i);
+            if (!join_path(to, PATH_CAP, g_cfg.data_dir, name)) continue;
+            if (i == 1) {
+                wcscpy(from, log_path);
+            } else {
+                format_wide(name, 32, L"halo3-odst.%d.log", i - 1);
+                if (!join_path(from, PATH_CAP, g_cfg.data_dir, name)) continue;
+            }
+            if (from[0] && file_exists(from)) MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING);
+        }
         SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
         log_file = CreateFileW(log_path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
