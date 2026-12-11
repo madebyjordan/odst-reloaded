@@ -3,6 +3,7 @@
 #if !defined(_XBOX) || defined(__clang__)
 #include <string.h>
 #include "networking/simulation_survival_state.h"
+#include "networking/simulation_survival_protocol.h"
 #include "networking/messages/network_message_type_collection.h"
 #include "networking/messages/network_messages_test.h"
 #include "networking/network_trace.h"
@@ -22,6 +23,7 @@
 #include "sound/scripted_looping_sound.h"
 #include "sound/game_sound_types.h"
 #include "sound/game_looping_sound_data.h"
+#include "tag_files/tag_groups.h"
 #include "memory/data.h"
 
 namespace {
@@ -45,10 +47,10 @@ struct s_survival_state_player
 struct s_survival_state_message
 {
     s_network_message_test header;              // retail's 8 bytes; id is k_survival_state_identifier
-    long game_time;                             // the host's, so a client ignores a previous game's state
+    long game_time;
     unsigned char survival[0x28];               // s_survival_mode_globals up to the wave history
     long primary_skulls, secondary_skulls;
-    bool bonus_timer_visible, bonus_timer_running;
+    unsigned char bonus_timer_visible, bonus_timer_running;
     long bonus_timer, bonus_target, bonus_start_score, bonus_score;
     s_campaign_metagame_player_globals player_globals;
     s_survival_state_player players[4];
@@ -59,7 +61,36 @@ struct s_survival_state_message
     long sound_total;                           // looping sound changes the host's scripts have made this game
     s_survival_state_sound sounds[k_survival_state_sound_count];
 };
-static_assert(sizeof(s_survival_state_message) <= k_simulation_survival_state_message_size_max, "survival state size");
+static_assert(sizeof(s_survival_state_message) == 740, "original beta wire format");
+
+enum { k_compact_request = 0xf1f6, k_compact_state = 0xf1f7, k_medal_count = 16 };
+
+struct s_medal
+{
+    unsigned char identifier[8];
+    unsigned char medal;
+};
+
+struct s_snapshot
+{
+    s_survival_state_message state;
+    long medal_total;
+    s_medal medals[k_medal_count];
+};
+static_assert(sizeof(s_snapshot) == 888, "compact snapshot wire layout");
+
+struct s_request
+{
+    s_network_message_test header;
+    unsigned __int64 game_instance;
+};
+
+struct s_compact_message
+{
+    s_request request;
+    survival_protocol::packed_state<s_snapshot> payload;
+};
+static_assert(sizeof(s_compact_message) <= k_simulation_survival_state_message_size_max, "compact snapshot size");
 
 bool survival_state_available()
 {
@@ -74,35 +105,37 @@ c_simulation_world *survival_state_world()
     return world && world->is_distributed() ? world : 0;
 }
 
-// The host's announcements this game.
-long g_survival_event_total;
-long g_survival_events[k_survival_state_event_count];
-long g_survival_event_time = -1;
+// A view slot can be reused. A new connection must establish its own capability and receive a fresh snapshot.
+struct s_recipient
+{
+    long datum;
+    unsigned long connection;
+    bool compact, sent;
+    s_snapshot last;
+};
 
-// The host's events that end the game.
-long g_survival_global_event_total;
-long g_survival_global_events[k_survival_state_event_count];
-
-// The host's scripts' looping sound changes.
-long g_survival_sound_total;
-s_survival_state_sound g_survival_sounds[k_survival_state_sound_count];
-
-// What the host sent last.
-s_survival_state_message g_survival_sent;
-long g_survival_sent_time = -1;
-
-// The newest state a client received and has not applied, and the announcements it has shown.
-s_survival_state_message g_survival_received;
-bool g_survival_received_pending;
-long g_survival_applied_time = -1;
-long g_survival_events_shown = -1;
-long g_survival_global_events_applied = -1;
-long g_survival_sounds_applied = -1;
+s_recipient g_recipients[15];
+s_snapshot g_host;
+s_snapshot g_received;
+bool g_pending, g_have_state, g_compact;
+unsigned long g_requested_connection;
+bool g_requested;
+long g_events_shown, g_global_events_applied, g_sounds_applied, g_medals_shown;
 bool g_survival_showing_host_event;
+
+s_recipient &recipient_for(const c_simulation_view *view)
+{
+    s_recipient &recipient = g_recipients[view->get_world_view_index()];
+    if (recipient.datum != view->m_view_datum_index || recipient.connection != view->get_connection_identifier()) {
+        memset(&recipient, 0, sizeof(recipient));
+        recipient.datum = view->m_view_datum_index;
+        recipient.connection = view->get_connection_identifier();
+    }
+    return recipient;
+}
 
 void survival_state_build(s_survival_state_message *message)
 {
-    memset(message, 0, sizeof(*message));
     message->header.in_sequence = true;
     message->header.id = k_survival_state_identifier;
     message->game_time = game_time_get();
@@ -134,26 +167,30 @@ void survival_state_build(s_survival_state_message *message)
         to.total_kills = from.total_kills;
         to.valid = from.valid;
     }
-    message->event_total = g_survival_event_total;
-    memcpy(message->events, g_survival_events, sizeof(message->events));
-    message->global_event_total = g_survival_global_event_total;
-    memcpy(message->global_events, g_survival_global_events, sizeof(message->global_events));
-    message->sound_total = g_survival_sound_total;
-    memcpy(message->sounds, g_survival_sounds, sizeof(message->sounds));
 }
 
-// The two counters that move every tick (the clients run both themselves) don't make the state worth sending.
-bool survival_state_changed(const s_survival_state_message &a, const s_survival_state_message &b)
+// Compare against the timers the client can advance on its own. A reset, pause or correction still goes out.
+bool survival_state_changed(const s_snapshot &current, const s_snapshot &last)
 {
-    s_survival_state_message x = a, y = b;
-    x.game_time = y.game_time = 0;
-    x.player_globals.ticks = y.player_globals.ticks = 0;
-    x.bonus_timer = y.bonus_timer = 0;
-    return memcmp(&x, &y, sizeof(x)) != 0;
+    s_snapshot expected = last;
+    s_survival_state_message &state = expected.state;
+    const long elapsed = current.state.game_time - state.game_time;
+    state.game_time = current.state.game_time;
+    state.player_globals.ticks = current.state.player_globals.ticks;
+    if (state.bonus_timer_running)
+        state.bonus_timer = survival_protocol::countdown(state.bonus_timer, elapsed);
+    for (auto &player : state.players) {
+        player.timer0 = survival_protocol::countdown(player.timer0, elapsed);
+        player.timer1 = survival_protocol::countdown(player.timer1, elapsed);
+        player.timer2 = survival_protocol::countdown(player.timer2, elapsed);
+    }
+    return memcmp(&current, &expected, sizeof(current)) != 0;
 }
 
 void survival_state_apply_sound(const s_survival_state_sound &sound)
 {
+    if (!tag_try_and_get_unsafe('lsnd', sound.definition_index))
+        return;
     switch (sound.op) {
     case _simulation_survival_sound_start:
         scripted_looping_sound_start_with_effect(sound.definition_index, -1, sound.value, sound.extra);
@@ -176,19 +213,75 @@ void survival_state_apply_sound(const s_survival_state_sound &sound)
     }
 }
 
+void send_state(bool urgent)
+{
+    c_simulation_world *world = survival_state_world();
+    if (!world || !world->is_authority() || !survival_state_available())
+        return;
+    survival_state_build(&g_host.state);
+    s_simulation_world_view_iterator iterator;
+    world->iterator_begin(&iterator, 20);
+    c_simulation_view *view;
+    while (world->iterator_next(&iterator, &view)) {
+        if (!view->established())
+            continue;
+        s_recipient &peer = recipient_for(view);
+        const long elapsed = g_host.state.game_time - peer.last.state.game_time;
+        if (!urgent && peer.sent && elapsed >= 0 &&
+            (elapsed < 2 || (elapsed < 30 && !survival_state_changed(g_host, peer.last))))
+            continue;
+        // Coalesce routine changes while this channel drains. Never hold up the other views or an end-game event.
+        if (!urgent && view->observer_channel_backlogged(_network_message_type_test)) {
+            view->observer_channel_set_waiting_on_backlog(_network_message_type_test);
+            continue;
+        }
+        long size = sizeof(g_host.state);
+        if (peer.compact) {
+            s_compact_message message;
+            message.request.header.in_sequence = true;
+            message.request.header.id = k_compact_state;
+            message.request.game_instance = tls_game_globals()->options.game_instance;
+            size = sizeof(message.request) + message.payload.encode(g_host);
+            view->send_message(_network_message_type_test, size, &message, false);
+        } else {
+            view->send_message(_network_message_type_test, size, &g_host.state, false);
+        }
+        NETWORK_TRACE("F send tick=%ld view=%ld bytes=%ld compact=%d", g_host.state.game_time,
+            view->get_world_view_index(), size, peer.compact);
+        peer.last = g_host;
+        peer.sent = true;
+    }
+}
+
 } // namespace
+
+void simulation_survival_state_reset()
+{
+    memset(g_recipients, 0, sizeof(g_recipients));
+    memset(&g_host, 0, sizeof(g_host));
+    memset(&g_received, 0, sizeof(g_received));
+    g_pending = g_have_state = g_compact = g_requested = false;
+    g_events_shown = g_global_events_applied = g_sounds_applied = g_medals_shown = 0;
+    g_survival_showing_host_event = false;
+}
 
 void simulation_survival_state_queue_event(long name)
 {
     c_simulation_world *world = survival_state_world();
-    if (!world || !world->is_authority())
+    if (!world || !world->is_authority() || !survival_state_available())
         return;
-    const long now = game_time_get();
-    if (now < g_survival_event_time)
-        g_survival_event_total = 0;
-    g_survival_event_time = now;
-    g_survival_events[g_survival_event_total % k_survival_state_event_count] = name;
-    ++g_survival_event_total;
+    g_host.state.events[g_host.state.event_total++ % k_survival_state_event_count] = name;
+}
+
+void simulation_survival_state_queue_medal(const unsigned char *identifier, long medal)
+{
+    c_simulation_world *world = survival_state_world();
+    if (!world || !world->is_authority() || !survival_state_available() ||
+        (unsigned long)medal >= k_campaign_metagame_medal_count)
+        return;
+    s_medal &entry = g_host.medals[g_host.medal_total++ % k_medal_count];
+    memcpy(entry.identifier, identifier, sizeof(entry.identifier));
+    entry.medal = (unsigned char)medal;
 }
 
 void simulation_survival_state_queue_global_event(long event_type)
@@ -198,11 +291,8 @@ void simulation_survival_state_queue_global_event(long event_type)
     c_simulation_world *world = survival_state_world();
     if (!world || !world->is_authority() || !survival_state_available())
         return;
-    g_survival_global_events[g_survival_global_event_total % k_survival_state_event_count] = event_type;
-    ++g_survival_global_event_total;
-    // Now: the game ends before the next simulation update.
-    g_survival_sent_time = -1;
-    simulation_survival_state_send();
+    g_host.state.global_events[g_host.state.global_event_total++ % k_survival_state_event_count] = event_type;
+    send_state(true); // The game can end before another simulation update.
 }
 
 void simulation_survival_state_queue_sound(long op, long definition_index, float value, long extra)
@@ -212,67 +302,117 @@ void simulation_survival_state_queue_sound(long op, long definition_index, float
     c_simulation_world *world = survival_state_world();
     if (!world || !world->is_authority() || !survival_state_available())
         return;
-    s_survival_state_sound &sound = g_survival_sounds[g_survival_sound_total % k_survival_state_sound_count];
+    s_survival_state_sound &sound = g_host.state.sounds[g_host.state.sound_total % k_survival_state_sound_count];
     sound.op = op;
     sound.definition_index = definition_index;
     sound.value = value;
     sound.extra = extra;
-    ++g_survival_sound_total;
+    ++g_host.state.sound_total;
 }
 
 void simulation_survival_state_send()
 {
-    c_simulation_world *world = survival_state_world();
-    if (!world || !world->is_authority() || !survival_state_available())
-        return;
-    const long now = game_time_get();
-    if (now < g_survival_event_time) {
-        g_survival_event_total = 0;
-        g_survival_global_event_total = 0;
-        g_survival_sound_total = 0;
-        g_survival_event_time = now;
-    }
-    if (now < g_survival_sent_time)
-        g_survival_sent_time = -1;
-    s_survival_state_message message;
-    survival_state_build(&message);
-    const long since = g_survival_sent_time < 0 ? 0x7fffffff : now - g_survival_sent_time;
-    if (since < 2 || (since < 30 && !survival_state_changed(message, g_survival_sent)))
-        return;
-    s_simulation_world_view_iterator iterator;
-    world->iterator_begin(&iterator, 20);
-    c_simulation_view *view;
-    while (world->iterator_next(&iterator, &view)) {
-        if (view->established())
-            view->send_message(_network_message_type_test, sizeof(message), &message, false);
-    }
-    g_survival_sent = message;
-    g_survival_sent_time = now;
+    send_state(false);
 }
 
-void simulation_survival_state_receive(c_network_channel *channel, long message_storage_size, const void *storage)
+void simulation_survival_state_receive(c_network_channel *channel, long size, const void *storage)
 {
-    if (message_storage_size != (long)sizeof(s_survival_state_message))
-        return;
-    const s_survival_state_message *message = (const s_survival_state_message *)storage;
-    if (message->header.id != k_survival_state_identifier)
+    if (size < (long)sizeof(s_request) || size > k_simulation_survival_state_message_size_max)
         return;
     c_simulation_view *view = simulation_get_remote_view_by_channel(channel);
-    if (!view || !view->is_distributed() || !view->get_world() || view->get_world()->is_authority())
+    c_simulation_world *world = survival_state_world();
+    if (!world || !view || !view->is_distributed() || view->get_world() != world ||
+        (unsigned long)view->get_world_view_index() >= NUMBEROF(g_recipients) || !survival_state_available())
         return;
-    g_survival_received = *message;
-    g_survival_received_pending = true;
+    const s_request &request = *(const s_request *)storage;
+    if (!request.header.in_sequence)
+        return;
+    const unsigned __int64 instance = tls_game_globals()->options.game_instance;
+    if (world->is_authority()) {
+        if (view->is_client_view() && size == sizeof(s_request) &&
+            request.header.id == k_compact_request && request.game_instance == instance) {
+            s_recipient &peer = recipient_for(view);
+            if (!peer.compact) {
+                peer.compact = true;
+                peer.sent = false;
+            }
+        }
+        return;
+    }
+    if (view != world->get_authority_view())
+        return;
+
+    s_snapshot next = {};
+    const bool compact = request.header.id == k_compact_state;
+    if (compact) {
+        const auto &message = *(const s_compact_message *)storage;
+        if (request.game_instance != instance || !message.payload.decode(size - sizeof(s_request), next) ||
+            next.state.header.id != k_survival_state_identifier)
+            return;
+    } else if (!g_compact && request.header.id == k_survival_state_identifier && size == sizeof(next.state)) {
+        next.state = *(const s_survival_state_message *)storage;
+    } else {
+        return;
+    }
+
+    // Compare to the latest *received* snapshot, including updates still waiting for the next simulation tick.
+    // A win and shutdown can legitimately arrive in two messages for the same tick.
+    const auto &state = next.state;
+    const auto &last = g_received.state;
+    if (state.game_time < last.game_time || state.event_total < last.event_total || state.sound_total < last.sound_total ||
+        state.global_event_total < last.global_event_total || next.medal_total < g_received.medal_total ||
+        (g_have_state && compact == g_compact && state.game_time == last.game_time &&
+            state.global_event_total == last.global_event_total))
+        return;
+    if (!g_have_state && !compact) {
+        // Original beta hosts may carry history over from a previous game. Keep their initial baseline semantics.
+        g_events_shown = state.event_total;
+        g_sounds_applied = state.sound_total;
+        g_global_events_applied = state.global_event_total;
+    }
+    g_received = next;
+    g_pending = g_have_state = true;
+    g_compact = compact;
+    NETWORK_TRACE("F recv tick=%ld bytes=%ld compact=%d", state.game_time, size, compact);
+}
+
+void simulation_survival_state_tick_timers()
+{
+    if (!g_have_state || !survival_state_available())
+        return;
+    if (g_odst_map_state->bonus_timer_running && g_odst_map_state->bonus_timer > 0)
+        --g_odst_map_state->bonus_timer;
+    if (g_campaign_metagame_player_globals.active)
+        ++g_campaign_metagame_player_globals.ticks;
+    for (auto &player : g_campaing_metagame_globals->players) {
+        if (player.timer0 > 0) --player.timer0;
+        if (player.timer1 > 0) --player.timer1;
+        if (player.timer2 > 0) --player.timer2;
+    }
 }
 
 void simulation_survival_state_apply()
 {
-    if (!g_survival_received_pending)
-        return;
     c_simulation_world *world = survival_state_world();
     if (!world || world->is_authority() || !survival_state_available())
         return;
-    g_survival_received_pending = false;
-    const s_survival_state_message &message = g_survival_received;
+    // The channel delivers ordered messages reliably. Original beta hosts ignore this short request.
+    c_simulation_view *view = world->get_authority_view();
+    if (!view || !view->established())
+        return;
+    if (!g_requested || g_requested_connection != view->get_connection_identifier()) {
+        s_request request = {};
+        request.header.in_sequence = true;
+        request.header.id = k_compact_request;
+        request.game_instance = tls_game_globals()->options.game_instance;
+        view->send_message(_network_message_type_test, sizeof(request), &request, false);
+        g_requested = true;
+        g_requested_connection = view->get_connection_identifier();
+    }
+    if (!g_pending)
+        return;
+    g_pending = false;
+    const s_survival_state_message &message = g_received.state;
     memcpy(g_survival_mode_globals, message.survival, sizeof(message.survival));
     game_options &options = tls_game_globals()->options;
     options.primary_skulls = message.primary_skulls;
@@ -301,41 +441,33 @@ void simulation_survival_state_apply()
         to.total_kills = from.total_kills;
         to.valid = from.valid;
     }
-    // Announcements: the first state of a game only sets where they start.
-    if (message.game_time < g_survival_applied_time) {
-        g_survival_events_shown = -1;
-        g_survival_global_events_applied = -1;
-        g_survival_sounds_applied = -1;
-    }
-    g_survival_applied_time = message.game_time;
-    if (g_survival_events_shown < 0 || message.event_total < g_survival_events_shown)
-        g_survival_events_shown = message.event_total;
-    long first = message.event_total - k_survival_state_event_count;
-    if (first < g_survival_events_shown)
-        first = g_survival_events_shown;
-    for (long n = first; n < message.event_total; ++n) {
+    // Only replay entries still present in each ring, including on the very first compact snapshot.
+    using survival_protocol::first_unseen;
+    for (long n = first_unseen(g_events_shown, message.event_total, k_survival_state_event_count);
+         n < message.event_total; ++n) {
         NETWORK_TRACE("E event=%ld name=%08lx", n, (unsigned long)message.events[n % k_survival_state_event_count]);
         g_survival_showing_host_event = true;
         survival_mode_event_new(message.events[n % k_survival_state_event_count]);
         g_survival_showing_host_event = false;
     }
-    g_survival_events_shown = message.event_total;
-    if (g_survival_sounds_applied < 0 || message.sound_total < g_survival_sounds_applied)
-        g_survival_sounds_applied = message.sound_total;
-    long first_sound = message.sound_total - k_survival_state_sound_count;
-    if (first_sound < g_survival_sounds_applied)
-        first_sound = g_survival_sounds_applied;
-    for (long n = first_sound; n < message.sound_total; ++n) {
+    g_events_shown = message.event_total;
+    for (long n = first_unseen(g_sounds_applied, message.sound_total, k_survival_state_sound_count);
+         n < message.sound_total; ++n) {
         const s_survival_state_sound &sound = message.sounds[n % k_survival_state_sound_count];
         NETWORK_TRACE("L sound=%ld op=%ld definition=%08lx", n, sound.op, (unsigned long)sound.definition_index);
         survival_state_apply_sound(sound);
     }
-    g_survival_sounds_applied = message.sound_total;
-    if (g_survival_global_events_applied < 0 || message.global_event_total < g_survival_global_events_applied)
-        g_survival_global_events_applied = message.global_event_total;
-    for (long n = g_survival_global_events_applied; n < message.global_event_total; ++n)
+    g_sounds_applied = message.sound_total;
+    for (long n = first_unseen(g_medals_shown, g_received.medal_total, k_medal_count);
+         n < g_received.medal_total; ++n) {
+        const s_medal &entry = g_received.medals[n % k_medal_count];
+        survival_mode_show_host_medal(entry.identifier, entry.medal);
+    }
+    g_medals_shown = g_received.medal_total;
+    for (long n = first_unseen(g_global_events_applied, message.global_event_total, k_survival_state_event_count);
+         n < message.global_event_total; ++n)
         simulation_queue_game_global_event_apply_from_host(message.global_events[n % k_survival_state_event_count]);
-    g_survival_global_events_applied = message.global_event_total;
+    g_global_events_applied = message.global_event_total;
 }
 
 bool simulation_survival_state_showing_host_event()

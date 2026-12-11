@@ -2,15 +2,16 @@
 #define NETWORKING_SIMULATION_SURVIVAL_STATE_H
 
 // PC only: distributed Firefight's state that has no replicated entity (lives, wave, multipliers, bonus round, score,
-// skulls and the HUD's announcements). The host sends it to each client view in a "test" channel message longer
-// than retail's 8 bytes (retail peers never see one: a distributed Firefight game needs both ends to be this port).
+// skulls and the HUD's announcements). New clients request compact snapshots with medal pop-ups. Until that
+// request, the host sends the original beta format. Both use the beta's variable-size "test" channel message.
 
 class c_network_channel;
 
 enum { k_simulation_survival_state_message_size_max = 1024 };
 
-// The host, once a simulation update: sends the state to every established client view when it changed (and once a
-// second regardless, for views that established since).
+// Forget all cursors and connections, even when the new game's clock has caught up with the previous game.
+void simulation_survival_state_reset();
+// The host sends each established view its initial state, changes and a once-a-second refresh.
 void simulation_survival_state_send();
 // A client, once a simulation update: copies the newest state the host sent into this machine's game.
 void simulation_survival_state_apply();
@@ -18,6 +19,10 @@ void simulation_survival_state_apply();
 void simulation_survival_state_receive(c_network_channel *channel, long message_storage_size, const void *message);
 // The host, from survival_mode_event_new: queues an announcement for the clients to show.
 void simulation_survival_state_queue_event(long name);
+// Notify only the local output users matching the awarded player's identifier. Scoring stays on the host.
+void simulation_survival_state_queue_medal(const unsigned char *identifier, long medal);
+void survival_mode_show_host_medal(const unsigned char *identifier, long medal);
+void simulation_survival_state_tick_timers();
 // The host, from simulation_queue_game_global_event_apply: queues an event that ends the game (won, shut down) for
 // the clients to apply (simulation_queue_game_global_event_apply_from_host).
 void simulation_survival_state_queue_global_event(long event_type);

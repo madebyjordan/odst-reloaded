@@ -3,6 +3,7 @@
 #include "game/campaign_metagame_globals.h"
 #if !defined(_XBOX) || defined(__clang__)
 #include "networking/simulation_survival_state.h"
+#include "networking/network_trace.h"
 #endif
 #include "game/odst_tls_globals.h"
 #include "game/odst_arg_device.h"
@@ -1713,9 +1714,42 @@ static void campaign_metagame_count_kill(long player_index, s_campaing_metagame_
     }
 }
 
+#if !defined(_XBOX) || defined(__clang__)
+static bool campaign_metagame_uses_host_scores()
+{
+    return campaign_metagame_is_firefight() && !tls_game_globals()->options.game_playback && game_is_predicted();
+}
+
+void survival_mode_show_host_medal(const unsigned char *identifier, long medal)
+{
+    if (!tls_player_data() || !VALID_INDEX(medal, k_campaign_metagame_medal_count))
+        return;
+    c_player_in_game_iterator players;
+    players.begin();
+    while (players.next()) {
+        if (memcmp(&players.get_datum()->player_identifier, identifier, 8) != 0)
+            continue;
+        player_iterator users;
+        users.player_index = players.get_index();
+        users.controller_index = NONE;
+        while (player_iterate_output_users(&users)) {
+            if (VALID_INDEX(users.controller_index, 4)) {
+                NETWORK_TRACE("M medal=%ld user=%ld", medal, (long)users.controller_index);
+                chud_messaging_post_medal_for_user(users.controller_index, medal);
+            }
+        }
+        break;
+    }
+}
+#endif
+
 // ODST 0x8239dc48
 static void campaign_metagame_award_medal(long player_index, long medal_id)
 {
+#if !defined(_XBOX) || defined(__clang__)
+    if (campaign_metagame_uses_host_scores())
+        return;
+#endif
     const auto *config = campaign_metagame_scale_block_get();
     if (!campaign_metagame_has_odst_medals(config) || !VALID_INDEX(medal_id, config->medals.count()) ||
         !g_campaing_metagame_globals || !tls_player_data() || !datum_try_and_get(tls_player_data(), player_index))
@@ -1739,6 +1773,10 @@ static void campaign_metagame_award_medal(long player_index, long medal_id)
     }
     if (medal.uptime > 0 && campaign_metagame_is_enabled())
     {
+#if !defined(_XBOX) || defined(__clang__)
+        if (campaign_metagame_is_firefight())
+            simulation_survival_state_queue_medal(slot->identifier, medal_id);
+#endif
         player_iterator users;
         users.player_index = player_index;
         users.controller_index = NONE;
@@ -2311,6 +2349,13 @@ void campaign_metagame_update()
     campaign_metagame_demand_report_assets();
 #endif
     odst_campaign_update();
+#if !defined(_XBOX) || defined(__clang__)
+    // A predicted client's local damage history cannot reconstruct the host's pending score.
+    if (campaign_metagame_uses_host_scores()) {
+        simulation_survival_state_tick_timers();
+        return;
+    }
+#endif
     if (tls_game_globals() && game_is_campaign() && game_is_authoritative())
         campaign_metagame_record_player_actions();
     if (campaign_metagame_finished())

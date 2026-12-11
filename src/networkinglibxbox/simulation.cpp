@@ -409,6 +409,7 @@ void simulation_dispose_from_old_map()
 {
 #if !defined(_XBOX) || defined(__clang__)
     simulation_netstats_game_over();
+    simulation_survival_state_reset();
 #endif
     c_voice_observer *voice = &g_voice_observer;
     for (long i = 0; i < 16; ++i)
@@ -584,6 +585,9 @@ static __forceinline void simulation_gamestate_entities_initialize_for_new_map()
 // @address 0x39f458 ?simulation_initialize_for_new_map@@YAXXZ
 void simulation_initialize_for_new_map(void)
 {
+#if !defined(_XBOX) || defined(__clang__)
+    simulation_survival_state_reset();
+#endif
     if (!simulation_dispose_main_game_reset_in_progress()) {
         c_simulation_distributed_world *distributed_world = 0;
         simulation_gamestate_entities_initialize_for_new_map();
