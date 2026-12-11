@@ -15,6 +15,9 @@
 #include "memory/data_types.h"
 #include "memory/data.h"
 #include "game/game_globals_storage.h"
+#if !defined(_XBOX) || defined(__clang__)
+#include "game/campaign_prompt_input.h"
+#endif
 #include "units/unit_control.h"
 #include "game/player_types.h"
 #include "game/game.h"
@@ -1873,6 +1876,12 @@ void c_simulation_player::handle_local_input(const player_action *action, unsign
     player_action_decode(&stream, &player->m_last_action);
     player->m_last_time = game_time_globals->time;
     player->m_last_action_flags = flags;
+#if !defined(_XBOX) || defined(__clang__)
+    // Keep the host's split-screen answers separate, just like incoming client actions.
+    if (player->m_world->m_world_type == _simulation_world_type_synchronous_authority &&
+        campaign_prompt_input::synchronized(tls_game_globals()->options))
+        player->m_last_action_flags = campaign_prompt_input::with_answers(flags, action->input_flags);
+#endif
 }
 
 static __forceinline void simulation_world_build_machine_update(bool *valid, simulation_machine_update *update)

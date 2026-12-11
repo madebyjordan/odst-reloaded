@@ -48,6 +48,9 @@
 #include "game/game_options.h"
 #include "game/game_variant_inline.h"
 #include "game/game_simulation_predicates.h"
+#if !defined(_XBOX) || defined(__clang__)
+#include "game/campaign_prompt_input.h"
+#endif
 #include "game/player_configuration.h"
 #include "game/player_interaction.h"
 #include "math/real_math_types.h"
@@ -5211,6 +5214,13 @@ static unsigned long players_sample_action_tests(s_player_action_test_state &tes
     }
     if (confirmed & (1u << _odst_test_y))
         input.buttons[_gamepad_button_y].latch();
+#if !defined(_XBOX) || defined(__clang__)
+    // Consume the physical button locally, but let only the shared simulation tick answer the prompt.
+    if (campaign_prompt_input::synchronized(game_globals->options)) {
+        sample &= ~campaign_prompt_input::test_mask;
+        confirmed &= ~campaign_prompt_input::test_mask;
+    }
+#endif
     tests.confirm &= ~confirmed;
     tests.latched |= sample;
     return (tests.locked | tests.held) & (1u << _odst_test_action);
@@ -5335,6 +5345,10 @@ void players_update_before_game(const simulation_update *update)
                 reserved_action = players_sample_action_tests(players_globals->action_tests[absolute_index], *action,
                     input_abstraction_globals.input_states[controller], keyboard) != 0;
             }
+#if !defined(_XBOX) || defined(__clang__)
+            if (campaign_prompt_input::synchronized(game_globals->options))
+                campaign_prompt_input::apply(players_globals->action_tests[absolute_index], action->input_flags);
+#endif
             unit_datum *unit = ((unit_datum *)object_get(player->unit_index));
             if (TEST_BIT(unit->unit.unit_flags, 0)) {
                 // ODST 0x820b63a8 accepts a scripted skip before the first cinematic tag is set.

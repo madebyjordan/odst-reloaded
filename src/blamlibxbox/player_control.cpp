@@ -2,6 +2,7 @@
 #include "memory/datum_index.h"
 #if !defined(_XBOX) || defined(__clang__)
 #include "input/input_abstraction_keyboard.h" // (port_input_mouse_aiming, the keyboard's game actions)
+#include "game/campaign_prompt_input.h"
 #endif
 #include "memory/data_inline.h"
 #include "game/player_control_deterministic_globals.h"
@@ -168,6 +169,7 @@ struct s_player_control_tap_latch
     float secondary;
     long latched_flags;
     unsigned short latched_buttons;
+    unsigned short latched_answers;
     float latched_primary;
     float latched_secondary;
     float latched_seconds;
@@ -1696,6 +1698,11 @@ void player_control_update(float world_seconds_elapsed, float game_seconds_elaps
             s_player_control_user_state *user = &player_control_globals->users[user_index];
             player_control_build_action(&user->action, action);
             action->input_flags = player_control_globals->input_flags;
+#if !defined(_XBOX) || defined(__clang__)
+            if (campaign_prompt_input::synchronized(game_globals->options))
+                action->input_flags = campaign_prompt_input::with_answers(action->input_flags,
+                    g_player_control_tap_latches[user_index].latched_answers);
+#endif
             if (user->unit_index != -1) {
                 action->unit_valid = 1;
                 action->unit_flags = ((unit_datum *)object_get(user->unit_index))->unit.unit_input_flags;
@@ -1991,6 +1998,7 @@ static void player_control_clear_tap_latch(s_player_control_tap_latch *latch)
 {
     latch->latched_flags = 0;
     latch->latched_buttons = 0;
+    latch->latched_answers = 0;
     latch->latched_primary = 0.0f;
     latch->latched_secondary = 0.0f;
     latch->latched_seconds = 0.0f;
@@ -2012,7 +2020,8 @@ static void player_control_latch_taps(long input_user_index, control *action, fl
         // A tick consumed the previous action, or the pause menu owns input.
         player_control_clear_tap_latch(latch);
     }
-    else if (latch->latched_flags || latch->latched_buttons || latch->latched_primary > 0.0f || latch->latched_secondary > 0.0f)
+    else if (latch->latched_flags || latch->latched_buttons || latch->latched_answers ||
+             latch->latched_primary > 0.0f || latch->latched_secondary > 0.0f)
     {
         latch->latched_seconds += world_seconds_elapsed;
         if (latch->latched_seconds > 0.1f)
@@ -2054,6 +2063,11 @@ extern "C" void player_control_update_player(
 
     player_control_get_controller_input(
         input_user_index, (e_controller_index)controller_index, world_seconds_elapsed, game_seconds_elapsed, &input_states, &input);
+#if !defined(_XBOX) || defined(__clang__)
+    // Sample before gameplay inhibition, as player_control_update_input_flags does. Control bits 4/5
+    // become input bits 2/3. Keep short presses until this user's next simulation tick.
+    const unsigned long answers = (input.control_flags >> 2) & campaign_prompt_input::input_mask;
+#endif
     s_player_control_input_scale &scale = player_control_input_scales()[datum_index_to_absolute_index(player_index)];
     if (player_control_is_input_inhibited(input_user_index, (e_controller_index)controller_index, input_states, &input))
     {
@@ -2232,6 +2246,8 @@ extern "C" void player_control_update_player(
     user->action.secondary = input.secondary_trigger;
 #if !defined(_XBOX) || defined(__clang__)
     player_control_latch_taps(input_user_index, &user->action, world_seconds_elapsed);
+    if (campaign_prompt_input::synchronized(game_globals->options))
+        g_player_control_tap_latches[input_user_index].latched_answers |= answers;
 #endif
 
     if (user->unit_index != -1 && player_control_object_is_biped(user->unit_index))
