@@ -8,6 +8,8 @@
 #   PROGRESS <0..100> <text>   how far along it is
 #   INSTALLING                 files are being replaced; from here on a cancel is ignored
 # -CancelEvent names a Windows event the launcher sets when the person cancels.
+# -Repair checks installed files offline (21 = intact). Only a mismatch
+# downloads the exact installed release, even if the channel has moved on.
 # -CheckOnly (with -Report) only looks: when a newer release that this copy could install exists it prints
 # LATEST and "NOTES <the release notes as plain text, UTF-8, in base64>", and exits with 20.
 #
@@ -24,6 +26,7 @@ param(
     [switch]$Force,
     [switch]$Report,
     [switch]$CheckOnly,
+    [switch]$Repair,
     [string]$CancelEvent,
     [string]$Channel = ""
 )
@@ -84,12 +87,41 @@ function Test-Ahead($A, $B) {
     return $A.Line -eq ''
 }
 
+function Test-ProgramFiles([string]$Root) {
+    try {
+        $Lines = @(Get-Content -LiteralPath (Join-Path $Root 'bin/files.sha256') -Encoding UTF8)
+        if ($Lines.Count -lt 2 -or $Lines[-1] -cne 'END') { return $false }
+        $Seen = @{}
+        foreach ($Line in $Lines[0..($Lines.Count - 2)]) {
+            if ($Line -cnotmatch '^([a-f0-9]{64})  (Halo3ODST\.exe|VERSION|SHADER_ABI|BUILD_MANIFEST\.txt|recomplauncher\.json|bin/(?:[\w.-]+/)*[\w.-]+)$') { return $false }
+            $Name = $Matches[2]
+            $Expected = $Matches[1]
+            if ($Name.Contains('..') -or $Seen[$Name]) { return $false }
+            $Seen[$Name] = $true
+            if ((Get-FileHash -LiteralPath (Join-Path $Root $Name) -Algorithm SHA256).Hash -ne $Expected) { return $false }
+        }
+        foreach ($Required in 'Halo3ODST.exe','VERSION','SHADER_ABI','BUILD_MANIFEST.txt','recomplauncher.json',
+                 'bin/halo3-odst.exe','bin/update.ps1',
+                 'bin/xiso.exe','bin/xex2pe.exe','bin/shaderpack.exe') {
+            if (-not $Seen[$Required]) { return $false }
+        }
+        return $true
+    } catch { return $false }
+}
+
+if ($Repair) {
+    if (Test-ProgramFiles $InstallDir) { exit 21 }
+    if ($CurrentVersion -cnotmatch '^v?\d+\.\d+\.\d+(-beta\.\d+)?$') { exit 13 }
+    Send-Report "PROGRESS 0 Restoring damaged program files"
+}
 $LocalVersion = Get-BuildVersion $CurrentVersion
 if ($null -eq $LocalVersion) { exit $(if ($Report) { 13 } else { 0 }) }
 if ($Channel -cne 'beta') { $Channel = "" }
 if ($env:ODST_UPDATE_REPO) { $Repo = $env:ODST_UPDATE_REPO }
 $ApiUrl = if ($env:ODST_UPDATE_API_URL) {
     $env:ODST_UPDATE_API_URL
+} elseif ($Repair) {
+    "https://api.github.com/repos/$Repo/releases/tags/$CurrentVersion"
 } else {
     "https://api.github.com/repos/$Repo/releases/latest"
 }
@@ -174,11 +206,15 @@ function Get-Page([uri]$Uri, [string]$Accept, [string]$Bearer, [switch]$Follow, 
 # The latest release as the website gives it. "releases/latest" forwards to the release's own page, whose
 # address ends in its tag, and a release's files sit at addresses made of the tag and the file's name.
 function Get-WebRelease {
+    if ($Repair) { return Get-WebPackage $CurrentVersion }
     $Page = Get-Page ([uri]"$WebUrl/releases/latest") 'text/html'
     if (-not $Page) { return $null }
     $Match = [regex]::Match($Page.Location, '/releases/tag/(v?[0-9]+\.[0-9]+\.[0-9]+)\z')
     if (-not $Match.Success) { return $null }
-    $Tag = $Match.Groups[1].Value
+    return Get-WebPackage $Match.Groups[1].Value
+}
+
+function Get-WebPackage([string]$Tag) {
     $Assets = foreach ($Name in @("Halo3ODST-Setup.exe", "Halo3ODST-Setup.exe.sha256",
             "Halo3ODST-Windows-Portable.zip", "Halo3ODST-Windows-Portable.zip.sha256")) {
         [pscustomobject]@{ name = $Name; browser_download_url = "$WebUrl/releases/download/$Tag/$Name"; size = 0 }
@@ -295,7 +331,7 @@ $LatestVersion = if ($Release) { Get-BuildVersion $Release.tag_name } else { $nu
 
 # A copy that follows the beta: its newest build, unless the release has gone past it. When the betas could
 # not be read nothing is done, or a copy on a beta build would be taken back to the release.
-if ($Channel) {
+if ($Channel -and -not $Repair) {
     $Beta = Get-ApiBeta
     if ($null -eq $Beta) { $Beta = Get-WebBeta }
     if ($null -eq $Beta) { exit $CheckFailed }
@@ -309,7 +345,9 @@ if ($Channel) {
 if (-not $Release) { exit $CheckFailed }
 
 # Only a release, or a build of the line this copy follows, is ever installed.
-if ($null -eq $LatestVersion -or ($LatestVersion.Line -ne '' -and $LatestVersion.Line -ne $Channel) -or
+if ($Repair) {
+    if ($Release.tag_name -cne $CurrentVersion) { exit $CheckFailed }
+} elseif ($null -eq $LatestVersion -or ($LatestVersion.Line -ne '' -and $LatestVersion.Line -ne $Channel) -or
     -not (Test-Replaces $LocalVersion $LatestVersion)) {
     if ($Force -and $null -ne $LatestVersion -and $LatestVersion.Line -eq $LocalVersion.Line -and
         $LatestVersion.Number -eq $LocalVersion.Number -and $LatestVersion.Build -eq $LocalVersion.Build) {
@@ -326,7 +364,7 @@ function Get-ReleaseAsset([string]$Name) {
 
 # Keep installer and portable installs in their original format.
 $Package = $null
-if (Test-Path -LiteralPath (Join-Path $InstallDir "Uninstall.exe") -PathType Leaf) {
+if (-not $Repair -and (Test-Path -LiteralPath (Join-Path $InstallDir "Uninstall.exe") -PathType Leaf)) {
     $Package = Get-ReleaseAsset "Halo3ODST-Setup.exe"
 }
 if (-not $Package) { $Package = Get-ReleaseAsset "Halo3ODST-Windows-Portable.zip" }
@@ -442,8 +480,10 @@ try {
         exit $InstallFailed
     }
 
-    $InstalledVersion = Get-BuildVersion (Get-Content -LiteralPath $VersionPath -Raw).Trim()
-    if ($null -eq $InstalledVersion -or -not (Test-Replaces $InstalledVersion $LatestVersion)) { exit 0 }
+    if (-not $Repair) {
+        $InstalledVersion = Get-BuildVersion (Get-Content -LiteralPath $VersionPath -Raw).Trim()
+        if ($null -eq $InstalledVersion -or -not (Test-Replaces $InstalledVersion $LatestVersion)) { exit 0 }
+    }
 
     $TempDir = Join-Path $InstallDir (".halo3-odst-update-" + [guid]::NewGuid().ToString("N"))
     [IO.Directory]::CreateDirectory($TempDir) | Out-Null
@@ -492,12 +532,15 @@ try {
             (Test-Replaces $PackageVersion $LatestVersion)) {
             exit $InstallFailed
         }
+        if ($Repair -and ((Get-Content -LiteralPath (Join-Path $SourceRoot "VERSION") -Raw).Trim() -cne $CurrentVersion -or
+            -not (Test-ProgramFiles $SourceRoot))) { exit $InstallFailed }
 
         # The zip carries portable.txt, which makes a folder portable (.\userdata, .\userdata\profiles). A folder
         # without it uses the installed defaults (%LOCALAPPDATA%\halo3-odst and halo-profiles): it keeps them, or the
         # update would start it over with a new Player 1 and default settings.
         $KeepInstalledDefaults = -not (Test-Path -LiteralPath (Join-Path $InstallDir "portable.txt") -PathType Leaf)
         $Entries = Get-ChildItem -LiteralPath $SourceRoot |
+            Where-Object { -not $Repair -or $_.Name -in 'Halo3ODST.exe','bin','VERSION','SHADER_ABI','BUILD_MANIFEST.txt','recomplauncher.json' } |
             Where-Object { -not ($KeepInstalledDefaults -and $_.Name -eq "portable.txt") } |
             Sort-Object { $_.Name -eq "VERSION" }
         $Names = @($Entries.Name)
@@ -543,6 +586,7 @@ try {
             throw "Installer did not complete the update"
         }
     }
+    if ($Repair -and -not (Test-ProgramFiles $InstallDir)) { throw "Repair verification failed" }
     Write-Host "==> Updated to $($Release.tag_name)!"
     exit 10
 } catch {

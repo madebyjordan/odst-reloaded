@@ -5,6 +5,11 @@
 
 #ifndef ODST_RC_ICON_ONLY
 
+#ifdef ODST_RC_REPAIR
+102 RCDATA "update-windows.ps1"
+103 RCDATA "repair-version.txt"
+#endif
+
 #ifndef ODST_RC_VER_STR
 #define ODST_RC_VER_STR "0.0.0"
 #endif

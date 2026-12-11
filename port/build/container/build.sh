@@ -544,8 +544,10 @@ EOF
       mkdir -p "$rcdir" "$WIN_STAGE/bin"
 
       cp "$ICON_DIR/halo3-odst.ico" /src/port/packaging/halo3-odst.rc /src/port/packaging/halo3-odst.manifest "$rcdir/"
+      cp /src/port/packaging/update-windows.ps1 "$rcdir/"
+      printf "%s" "$version" > "$rcdir/repair-version.txt"
       llvm-rc -I /opt/mingw64/include -I "$rcdir" -DODST_RC_VER_STR="\"$version\"" \
-        /FO "$rcdir/odst_launcher.res" "$rcdir/halo3-odst.rc"
+        -DODST_RC_REPAIR /FO "$rcdir/odst_launcher.res" "$rcdir/halo3-odst.rc"
       llvm-rc -I /opt/mingw64/include -I "$rcdir" -DODST_RC_ICON_ONLY \
         /FO "$rcdir/odst_game.res" "$rcdir/halo3-odst.rc"
 
@@ -565,6 +567,13 @@ EOF
       printf "%s\n" "$shader_abi"                 > "$WIN_STAGE/SHADER_ABI"
       cp /etc/odst-build-manifest                 "$WIN_STAGE/BUILD_MANIFEST.txt"
       install -m644 /src/recomplauncher.json      "$WIN_STAGE/recomplauncher.json"
+
+      # Both the installer and portable zip carry the same program files. Exclude player data and portable.txt.
+      (cd "$WIN_STAGE" && {
+        sha256sum Halo3ODST.exe VERSION SHADER_ABI BUILD_MANIFEST.txt recomplauncher.json
+        find bin -type f ! -name files.sha256 -print0 | LC_ALL=C sort -z | xargs -0 sha256sum
+        echo END
+      } > bin/files.sha256)
 
       chmod 0755 "$WIN_STAGE" "$WIN_STAGE/bin" "$WIN_STAGE/Halo3ODST.exe" \
                  "$WIN_STAGE/bin/halo3-odst.exe" "$WIN_STAGE/bin/xiso.exe" \

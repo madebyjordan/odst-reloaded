@@ -17,6 +17,12 @@ Download the latest release package for your platform:
 
 Launch the app and select (or drag and drop) your retail *Halo 3: ODST* Disc 1 ISO or extracted folder to complete one-time setup.
 
+### Repair game files
+
+Select **Repair game files** in the launcher. On Windows, hold **Shift** while opening the game if you normally skip the launcher. Repair checks the Campaign Disc 1 maps and rebuilds damaged setup files. Older installations may need a one-time rebuild. If prompted, select your ODST Disc 1 ISO. Your saves, profiles, settings and original disc folder are preserved.
+
+Windows release packages can also restore damaged program files by downloading the same version. On Linux or with an externally managed installation, reinstall the application through your usual installer if program files are missing.
+
 ---
 
 ## What's New on PC

@@ -28,7 +28,8 @@ enum {
 typedef struct { int x, y, w, h; } UiRect;
 static const UiRect ui_primary = {44, 218, 382, 40}, ui_folder = {44, 266, 382, 40},
     ui_change_iso = {44, 266, 185, 40}, ui_change_folder = {237, 266, 189, 40},
-    ui_rebuild = {44, 436, 382, 38}, ui_data = {480, 436, 276, 38},
+    ui_repair = {44, 436, 185, 38}, ui_rebuild = {237, 436, 189, 38},
+    ui_data = {480, 436, 276, 38},
     ui_close = {668, 506, 108, 32}, ui_menu = {24, 506, 246, 32},
     ui_status = {40, 100, 390, 214};
 
