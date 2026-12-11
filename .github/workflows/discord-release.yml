@@ -25,6 +25,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_TAG: ${{ inputs.tag }}
+          REPO_VISIBILITY: ${{ github.event.repository.visibility }}
         run: |
           python3 - <<'PY'
           import json
@@ -45,18 +46,28 @@ jobs:
           token = os.environ["GITHUB_TOKEN"]
           event_name = os.environ["EVENT_NAME"]
           tag = (os.environ.get("INPUT_TAG") or "").strip()
+          public_repo = os.environ.get("REPO_VISIBILITY") == "public"
+
+          # Apply the same rules to published releases and manual announcements.
+          release_tag = r"v?[0-9]+\.[0-9]+\.[0-9]+"
+          beta_tag = release_tag + r"-beta\.[0-9]+"
+
+          def kind_of(rel):
+              name = rel.get("tag_name") or ""
+              if rel.get("draft"):
+                  return None
+              if not rel.get("prerelease") and re.fullmatch(release_tag, name):
+                  return "release"
+              if public_repo and rel.get("prerelease") and re.fullmatch(beta_tag, name):
+                  return "beta"
+              return None
 
           if event_name == "release":
               with open(os.environ["GITHUB_EVENT_PATH"], "r", encoding="utf-8") as f:
                   rel = json.load(f).get("release") or {}
-              if rel.get("draft"):
-                  print("Draft release; skipping.")
-                  sys.exit(0)
-              tag = rel.get("tag_name") or tag
-              # Only a finished release is announced: never a pre-release, and never a beta build
-              # (tagged vX.Y.Z-<line>.N), whatever repository it was published in.
-              if rel.get("prerelease") or not re.fullmatch(r"v?[0-9]+\.[0-9]+\.[0-9]+", tag or ""):
-                  print(f"{tag or 'untagged'} is not a release for everyone; skipping.")
+              tag = rel.get("tag_name")
+              if not kind_of(rel):
+                  print(f"Skipping {tag or 'untagged'}. Only stable releases and public betas are announced.")
                   sys.exit(0)
 
           api_url = (
@@ -73,13 +84,16 @@ jobs:
           )
           with urllib.request.urlopen(req, timeout=20) as resp:
               rel = json.loads(resp.read().decode("utf-8"))
-          if rel.get("draft") or rel.get("prerelease") or not re.fullmatch(
-                  r"v?[0-9]+\.[0-9]+\.[0-9]+", rel.get("tag_name") or ""):
-              print(f"{rel.get('tag_name') or 'untagged'} is not a release for everyone; skipping.")
+          kind = kind_of(rel)
+          if not kind:
+              print(f"Skipping {rel.get('tag_name') or 'untagged'}. Only stable releases and public betas are announced.")
               sys.exit(0)
+          beta = kind == "beta"
 
           tag_name = rel.get("tag_name") or tag or "release"
           title = (rel.get("name") or f"ODST Reloaded {tag_name}").strip()
+          if beta:
+              title = f"ODST Reloaded beta {tag_name}"
           html_url = rel.get("html_url") or f"https://github.com/{repo}/releases"
           body = (rel.get("body") or "").replace("\r\n", "\n").strip()
 
@@ -98,7 +112,14 @@ jobs:
                   flags=re.IGNORECASE,
               ).strip()
 
-          if not body:
+          if beta:
+              # ODST release notes often already include the title and launcher instructions.
+              body = re.sub(r"^#{1,3}\s+ODST Reloaded\s+" + re.escape(tag_name) + r"(?: \(beta\))?\s*\n",
+                            "", body, flags=re.IGNORECASE).strip()
+              if "Beta (Auto-Update)" not in body:
+                  body = ("**New beta build.** Choose **Beta** in the Windows launcher or "
+                          "**Beta (Auto-Update)** on Linux to play.\n\n" + body).strip()
+          elif not body:
               body = f"New release **{tag_name}** is now available on GitHub."
 
           if len(body) > 3900:
@@ -126,7 +147,7 @@ jobs:
               "title": title,
               "url": html_url,
               "description": body,
-              "color": 0xD2C179,
+              "color": 0xFF9800 if beta else 0xD2C179,
               "fields": fields,
               "footer": {"text": f"{repo} • {tag_name}"},
           }
@@ -134,7 +155,7 @@ jobs:
               embed["timestamp"] = rel["published_at"]
 
           payload = {
-              "username": "ODST Reloaded Releases",
+              "username": "ODST Reloaded Beta" if beta else "ODST Reloaded Releases",
               "embeds": [embed],
           }
 
