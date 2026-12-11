@@ -153,10 +153,15 @@ bool c_saved_film_control_pad::handle_controller_input_message(const c_controlle
     case _controller_component_button_b:
     case _controller_component_button_x:
     {
+#if !defined(_XBOX) || defined(__clang__)
+        // The director opens the pad on X-down. Its matching release belongs to that same tap.
+        const bool dismiss = message->m_event_type == _event_type_button_press;
+#else
         const auto *metagame = g_campaing_metagame_globals;
         const bool completed = metagame && (metagame->flags & (FLAG(1) | FLAG(3))) == (FLAG(1) | FLAG(3));
         const bool dismiss = completed ? message->m_event_type == _event_type_button_press :
             message->m_component == _controller_component_button_b || message->m_event_type == _event_type_button_release;
+#endif
         if (dismiss && saved_film_get_save_state() == 0)
             saved_film_control_pad_close(this);
         handled = true;
