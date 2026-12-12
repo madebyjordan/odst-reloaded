@@ -115,6 +115,16 @@ Settings live in `halo3_odst.ini` (alongside a portable install, inside RecompLa
 
 ---
 
+## Licence and attribution
+
+ODST Reloaded builds on [Aaron Summers's Halo 3: ODST port](https://github.com/summers-aaron/halo-3-odst). The upstream code keeps its original amended MIT licence.
+
+You're welcome to reuse our fixes. If you redistribute all or a substantial part of any Reloaded contribution covered by [LICENSE](LICENSE), keep the applicable notices and include this credit with your distribution.
+
+> [ODST Reloaded by Jordan (@madebyjordan)](https://github.com/madebyjordan/odst-reloaded)
+
+For a source repository, put the credit in the root README, CREDITS or NOTICE file. For a standalone patch, include it in the patch or commit message. For a binary, use the accompanying documentation, licence file or in-app credits.
+
 ## Legal Notice
 
 This project is an independent clean-room PC port and is not affiliated with or endorsed by Bungie, Halo Studios, or Microsoft. No retail game assets, XDK headers/libraries, or proprietary binaries are distributed in this repository.

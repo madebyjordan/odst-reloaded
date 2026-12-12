@@ -393,6 +393,7 @@ fi
       printf "%s\n" "$version"               > "$appdir/usr/share/halo3-odst/VERSION"
       printf "%s\n" "$shader_abi"            > "$appdir/usr/share/halo3-odst/SHADER_ABI"
       cp /etc/odst-build-manifest            "$appdir/usr/share/halo3-odst/BUILD_MANIFEST"
+      install -m644 /src/LICENSE "$appdir/usr/share/halo3-odst/LICENSE.txt"
       install -m644 /src/recomplauncher.json "$appdir/recomplauncher.json"
       cp /src/port/packaging/AppRun              "$appdir/AppRun"
       cp /src/port/packaging/halo3-odst.desktop  "$appdir/halo3-odst.desktop"
@@ -467,6 +468,7 @@ EOF
       printf "%s\n" "$version"               > "$fpdir/files/share/halo3-odst/VERSION"
       printf "%s\n" "$shader_abi"            > "$fpdir/files/share/halo3-odst/SHADER_ABI"
       cp /etc/odst-build-manifest            "$fpdir/files/share/halo3-odst/BUILD_MANIFEST"
+      install -m644 /src/LICENSE "$fpdir/files/share/halo3-odst/LICENSE.txt"
       install -m644 /src/recomplauncher.json "$fpdir/files/recomplauncher.json"
 
       cp "/src/port/packaging/${app_id}.desktop"      "$fpdir/files/share/applications/${app_id}.desktop"
@@ -564,6 +566,7 @@ EOF
       printf "%s\n" "$version"                    > "$WIN_STAGE/VERSION"
       printf "%s\n" "$shader_abi"                 > "$WIN_STAGE/SHADER_ABI"
       cp /etc/odst-build-manifest                 "$WIN_STAGE/BUILD_MANIFEST.txt"
+      install -m644 /src/LICENSE "$WIN_STAGE/bin/LICENSE.txt"
       install -m644 /src/recomplauncher.json      "$WIN_STAGE/recomplauncher.json"
 
       chmod 0755 "$WIN_STAGE" "$WIN_STAGE/bin" "$WIN_STAGE/Halo3ODST.exe" \
