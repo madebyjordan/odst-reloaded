@@ -6849,7 +6849,7 @@ static void release_swapchain_images(s_vulkan_backend *backend)
     backend->swapchain_image_count = 0;
 }
 
-extern "C" VkResult vulkan_swapchain_create(s_vulkan_backend *backend, uint32_t width, uint32_t height, uint32_t vsync)
+extern "C" VkResult vulkan_swapchain_create(s_vulkan_backend *backend, uint32_t width, uint32_t height, uint32_t vsync, uint32_t limit_queue)
 {
     s_vulkan_functions &vk = backend->vk;
     if (backend->surface == VK_NULL_HANDLE || vk.vkCreateSwapchainKHR == 0) {
@@ -6923,6 +6923,11 @@ extern "C" VkResult vulkan_swapchain_create(s_vulkan_backend *backend, uint32_t 
     uint32_t image_count = capabilities.minImageCount + 1;
     if (image_count < backend->frame_count + 1u)
         image_count = backend->frame_count + 1u;
+    // In FIFO mode request just the front and back images where supported.
+    // The driver may allocate more, so also bound outstanding GPU submissions.
+    const bool limit_fifo = limit_queue && vsync;
+    if (limit_fifo)
+        image_count = capabilities.minImageCount > 2 ? capabilities.minImageCount : 2;
     if (capabilities.maxImageCount != 0 && image_count > capabilities.maxImageCount)
         image_count = capabilities.maxImageCount;
     VkCompositeAlphaFlagBitsKHR composite = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
@@ -6958,6 +6963,7 @@ extern "C" VkResult vulkan_swapchain_create(s_vulkan_backend *backend, uint32_t 
         return result;
     }
     backend->swapchain = swapchain;
+    backend->limit_present_queue = limit_fifo;
     backend->swapchain_format = surface_format.format;
     backend->swapchain_width = extent.width;
     backend->swapchain_height = extent.height;
@@ -7025,6 +7031,12 @@ extern "C" VkResult vulkan_swapchain_acquire(s_vulkan_backend *backend, uint32_t
         if (out_image_index != 0)
             *out_image_index = frame.acquired_image;
         return VK_SUCCESS;
+    }
+    if (backend->limit_present_queue && backend->frame_count > 1) {
+        const uint32_t previous = (backend->frame_index + backend->frame_count - 1) % backend->frame_count;
+        const VkResult ready = vulkan_frame_wait(backend, previous);
+        if (ready != VK_SUCCESS)
+            return ready;
     }
     uint32_t image = 0;
     submit_worker_drain(backend);

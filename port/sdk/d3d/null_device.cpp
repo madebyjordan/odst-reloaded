@@ -41,6 +41,7 @@
 #include <string.h>
 #include <math.h>
 #include "vulkan_device.h"
+#include "frame_pacing.h"
 #include "d3d_port_buffer.h"
 #include "d3d9/device.h"
 #include "render/render_mesh.h"
@@ -59,7 +60,7 @@ extern "C" void XPhysicalFree(void *lpAddress);
 extern "C" void port_write_error(const char *text);
 // port/sdk/kernel time_*.c: sleeps until QueryPerformanceCounter reads at least `counter`, as exactly as the host's
 // timers allow (Win32 Sleep has millisecond steps, 15.6 ms ones at Windows' default timer resolution).
-extern "C" void port_sleep_until_counter(long long counter);
+extern "C" void PORT_MS_ABI port_sleep_until_counter(long long counter);
 extern "C" int PORT_MS_ABI port_config_resolution(unsigned int *width, unsigned int *height);
 #ifdef HALO3_64BIT
 extern "C" int PORT_MS_ABI port_vk_shell_available();
@@ -2657,6 +2658,17 @@ struct s_vblank
     HANDLE blank_event;         // set at every blank (auto reset), for D3DDevice_SynchronizeToPresentationInterval
 };
 s_vblank g_vblank;
+// Scoped to main_render's end_frame. Loading screens and other present callers
+// can use the same device without running the game clock's throttle.
+__declspec(thread) bool g_frame_paced;
+__declspec(thread) int g_main_wall_clock = -1;
+__declspec(thread) s_frame_delivery g_delivery;
+unsigned g_limited_rate;
+
+bool completion_paces_cap(unsigned fps)
+{
+    return fps > 30 && __atomic_load_n(&g_limited_rate, __ATOMIC_ACQUIRE) == fps && !port_vk_uses_wall_clock();
+}
 
 // The vertical blank interrupt: D3D calls the title's callback with the blank's counter and the most recent swap
 // shown (D3DVBLANK_SWAPDONE when this blank showed a new one). rasterizer_globals.cpp counts blanks, paces frames
@@ -2665,24 +2677,20 @@ s_vblank g_vblank;
 // in blanks of that rate (port_d3d_vertical_blank_rate below), while the video mode keeps reporting 60 Hz.
 DWORD WINAPI vblank_thread(LPVOID)
 {
-    LARGE_INTEGER frequency, now, next;
+    LARGE_INTEGER frequency, now;
     QueryPerformanceFrequency(&frequency);
-    QueryPerformanceCounter(&next);
+    s_blank_clock clock = {};
     const char *fast_env = getenv("ODST_FAST_SIM");
     const bool fast_sim = !gpu() && fast_env != 0 && fast_env[0] != '\0' && fast_env[0] != '0';
     for (;;) {
         // the rate as it is now: the frame rate cap changes live (Start Menu > Settings, port_vk_frame_rate)
-        const LONGLONG rate = fast_sim ? 600ll : (LONGLONG)port_vk_vertical_blank_rate(1);
-        if (rate >= 500ll) {
-            Sleep(1); // high-rate callbacks can use a coarse wait without spinning
-            QueryPerformanceCounter(&next); // anchor precise pacing here if the cap is enabled again
+        const unsigned rate = port_vk_vertical_blank_rate(1);
+        if (fast_sim || (rate == 1000 && !port_vk_frame_rate())) {
+            Sleep(1);
+            clock.rate = 0;
         } else {
-            const LONGLONG period = frequency.QuadPart / rate;
-            next.QuadPart += period;
-            port_sleep_until_counter(next.QuadPart);
             QueryPerformanceCounter(&now);
-            if (now.QuadPart - next.QuadPart > frequency.QuadPart / 15)
-                next = now; // the host stalled (four 60 Hz blanks): no burst of catch-up blanks
+            port_sleep_until_counter(clock.advance(now.QuadPart, frequency.QuadPart, rate));
         }
         D3DVBLANKDATA data;
         data.VBlank = ++g_vblank.count;
@@ -3651,11 +3659,14 @@ void WINAPI D3DDevice_SynchronizeToPresentationInterval(D3DDevice *pDevice)
     // Above ODST_FPS=30 the blanks come at the frame rate and the default is 1: the game draws the frames between two
     // ticks interpolated (its render-side interpolation), so no frame repeats the last.
     const DWORD minimum_blanks = port_vk_frame_blanks();
-    if (port_vk_frame_rate() == 0u && minimum_blanks <= 1u)
+    const unsigned fps = port_vk_frame_rate();
+    // Keep the cap as an upper bound while recovering from overload. In this
+    // mode main_time_throttle does not wait, so only the device enforces it.
+    if (!needs_device_interval(fps, blanks, minimum_blanks, g_frame_paced && !completion_paces_cap(fps)))
         return;
     if (blanks != 0 && blanks < minimum_blanks)
         blanks = minimum_blanks;
-    if (blanks == 0 || !g_vblank.started)
+    if (!g_vblank.started)
         return;
     const DWORD start = GetTickCount();
     // woken by the blank itself (no polling quantum: at 240 Hz a blank is 4.2 ms); a set event left from an earlier
@@ -3682,10 +3693,21 @@ void WINAPI D3DDevice_Present(D3DDevice *pDevice)
 void WINAPI D3DDevice_Swap(D3DDevice *pDevice, D3DBaseTexture *pFrontBuffer, CONST D3DVIDEO_SCALER_PARAMETERS *pParameters)
 {
     (void)pDevice; (void)pParameters;
-    if (gpu())
+    // A blocking present can straddle a blank. Count the interval from submission.
+    const DWORD submitted = g_vblank.count;
+    const unsigned fps = port_vk_frame_rate();
+    if (gpu()) {
+        const bool external = port_vk_uses_wall_clock() != 0;
+        const bool monitor = g_frame_paced && !external && fps > 30 && port_vk_frame_blanks() == 1;
+        const unsigned limited = g_delivery.observe(monitor ? fps : 0, submitted);
+        __atomic_store_n(&g_limited_rate, limited, __ATOMIC_RELEASE);
         port_vk_present(pFrontBuffer);
-    InterlockedIncrement(&g_vblank.swaps); // shown at the next vertical blank
-    g_vblank.swap_count = g_vblank.count;
+        // Pace uncapped, FIFO-matched, and overloaded-cap swaps through the
+        // cross-platform JIT pacer (or FIFO drain). Clear JIT state in normal caps.
+        port_vk_wait_for_present((external || limited) ? 1 : 0);
+    }
+    InterlockedIncrement(&g_vblank.swaps);
+    g_vblank.swap_count = fps == 30 ? g_vblank.count : submitted;
 }
 
 // The rate of the vertical blanks above, for the game's frame clock (main_time_update divides the blanks a frame took
@@ -3694,6 +3716,33 @@ void WINAPI D3DDevice_Swap(D3DDevice *pDevice, D3DBaseTexture *pFrontBuffer, CON
 extern "C" unsigned long port_d3d_vertical_blank_rate(void)
 {
     return port_vk_vertical_blank_rate(0);
+}
+
+extern "C" unsigned long port_d3d_frame_blanks(void)
+{
+    return port_vk_frame_blanks();
+}
+
+extern "C" bool port_d3d_uses_wall_clock(void)
+{
+    return port_vk_uses_wall_clock() || completion_paces_cap(port_vk_frame_rate());
+}
+
+extern "C" bool port_d3d_latch_wall_clock(void)
+{
+    const bool wall = port_d3d_uses_wall_clock();
+    g_main_wall_clock = wall ? 1 : 0;
+    return wall;
+}
+
+extern "C" bool port_d3d_main_wall_clock(void)
+{
+    return g_main_wall_clock >= 0 ? (g_main_wall_clock != 0) : port_d3d_uses_wall_clock();
+}
+
+extern "C" void port_d3d_set_frame_paced(bool paced)
+{
+    g_frame_paced = paced;
 }
 
 // Whether the game draws frames between two ticks (ODST_FPS above 30): main_loop_body then publishes every frame in

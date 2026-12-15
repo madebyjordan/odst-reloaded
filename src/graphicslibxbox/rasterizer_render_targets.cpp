@@ -719,8 +719,21 @@ static void rasterizer_render_targets_surface_description(const s_surface_group_
     }
     if (flags & 1)
     {
+#if !defined(_XBOX) || defined(__clang__)
+        float screen_width = (float)c_rasterizer::render_globals.width;
+        float screen_height = (float)c_rasterizer::render_globals.height;
+        if (surface >= 30 && surface <= 41 && screen_height > 640.0f)
+        {
+            // PC port (from Summer's halo-3 v0.11.3): the bloom and auto-exposure pyramid (30..41) stays at the
+            // Xbox 360's 640p height (the aspect kept), so bloom spread and the exposure metering match retail at any
+            // resolution. 26..29 stay at the full W/4 x H/4 for the anti-aliased bloom extraction.
+            screen_width = screen_width * (640.0f / screen_height);
+            screen_height = 640.0f;
+        }
+#else
         const float screen_width = (float)c_rasterizer::render_globals.width;
         const float screen_height = (float)c_rasterizer::render_globals.height;
+#endif
         description->resolve_width = rasterizer_render_targets_scaled_size(group_description->resolve_width, screen_width);
         description->resolve_height = rasterizer_render_targets_scaled_size(group_description->resolve_height, screen_height);
         description->width = rasterizer_render_targets_scaled_size(group_description->width, screen_width);

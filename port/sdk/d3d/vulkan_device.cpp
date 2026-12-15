@@ -6,6 +6,7 @@
 #include "../runtime/port_cpu.h"
 #include "../include/port_tag_address.h"
 #include "vulkan_device.h"
+#include "frame_pacing.h"
 
 #include "gpu_backend.h"
 #include "gpu_fastpath.h"
@@ -34,6 +35,7 @@ extern "C" {
 // The SDK's performance counter (port/sdk/kernel/time_*.c): frame timing only (ODST_FRAME_STATS).
 extern "C" int PORT_MS_ABI QueryPerformanceCounter(long long *count);
 extern "C" int PORT_MS_ABI QueryPerformanceFrequency(long long *frequency);
+extern "C" void PORT_MS_ABI port_sleep_until_counter(long long counter);
 // The SDK's thread id (port/sdk/kernel/kernel_linux.c; the forwarded Win32 call on Windows).
 extern "C" uint32_t PORT_MS_ABI GetCurrentThreadId(void);
 extern "C" void PORT_MS_ABI Sleep(uint32_t milliseconds);
@@ -758,6 +760,10 @@ uint32_t g_window_width, g_window_height;
 // the swapchain's vsync (FIFO) as it was made, and port_config_revision then: the vsync setting and the frame rate cap
 // apply live (Start Menu > Settings), so a present remakes the swapchain once they ask for the other present mode
 uint32_t g_swapchain_fifo;
+uint32_t g_swapchain_limit_queue;
+#ifdef _WIN32
+uint32_t g_display_pacing; // successful FIFO swapchain, shared with the game clock
+#endif
 unsigned long g_swapchain_revision;
 unsigned long g_swapchain_window_revision;
 // ODST_RES_SCALE: the internal resolution scale N (1..3). Every EDRAM surface (render targets, depth buffers, the back
@@ -982,6 +988,13 @@ struct s_record_queue {
     const s_record_range *texture_reads; // immutable in this slab until a texture binding changes
     uint32_t texture_count;
     uint64_t prev_present_seq;
+    s_jit_pacer jit;
+    uint64_t jit_last_frame_serial;
+    unsigned jit_begin_wait_ns; // time spent inside gpu_frame_begin waiting for the frame slot fence
+    long long jit_wake_start;   // counter when render thread released main_loop for the next frame
+    long long jit_wake_counter; // target counter to wake main_loop after the current present submits
+    uint32_t jit_want_sleep;    // 1 when GPU-bound (delay_ns > 0) so async GPU waits for fresh t_submit
+    uint32_t jit_active;        // 1 while port_vk_wait_for_present is actively pacing (uncapped or limited)
     struct { s_record_command cmd; alignas(16) uint8_t capture[192]; } slots[k_record_slots];
 };
 s_record_queue g_record;
@@ -1042,6 +1055,9 @@ void record_worker_main(void *)
     uint64_t cached_head = record_head();
     unsigned spins = 0;
     for (;;) {
+        // Observe the ring before checking for invalidations posted ahead of a draw.
+        if (tail == cached_head)
+            cached_head = record_head();
         if (__builtin_expect(__atomic_load_n(&g_record.requests, __ATOMIC_ACQUIRE), 0)) {
             port_gpu_monitor_lock(g_record.monitor);
             s_record_request *r = g_record.first;
@@ -1061,8 +1077,6 @@ void record_worker_main(void *)
             }
             port_gpu_monitor_unlock(g_record.monitor);
         }
-        if (tail == cached_head)
-            cached_head = record_head();
         if (tail != cached_head) {
             record_run(g_record.slots[tail % k_record_slots].cmd, tail + 1);
             ++tail;
@@ -2558,6 +2572,13 @@ void record_start()
     g_record.slab_index = 0;
     g_record.slab = g_record.slabs[0];
     g_record.prev_present_seq = 0;
+    g_record.jit.reset();
+    g_record.jit_last_frame_serial = 0;
+    g_record.jit_begin_wait_ns = 0;
+    g_record.jit_wake_start = 0;
+    g_record.jit_wake_counter = 0;
+    g_record.jit_want_sleep = 0;
+    g_record.jit_active = 0;
     __atomic_store_n(&g_record.owner, (uint32_t)GetCurrentThreadId(), __ATOMIC_RELEASE);
     g_record.stopping = false;
     g_record.used = 0;
@@ -3130,15 +3151,28 @@ bool begin_frame()
 {
     if (g_frame_open)
         return true;
-    const long long begun = g_frame_trace.on ? frame_stats_now() : 0;
+    const bool track_jit = __atomic_load_n(&g_record.jit_active, __ATOMIC_RELAXED) != 0;
+    const long long begun = (g_frame_trace.on || track_jit) ? frame_stats_now() : 0;
     if (gpu_frame_begin(g_gpu) != k_gpu_ok)
         return false;
 #ifdef HALO3_64BIT
     xe_readback_slot_reused(gpu_frame_index(g_gpu));
 #endif
+    g_record.jit_begin_wait_ns = 0;
     if (begun != 0) {
-        g_frame_trace.frame_begun = begun;
-        g_frame_trace.begin_ms = frame_stats_ms(begun, frame_stats_now());
+        const long long ended = frame_stats_now();
+        if (g_frame_trace.on) {
+            g_frame_trace.frame_begun = begun;
+            g_frame_trace.begin_ms = frame_stats_ms(begun, ended);
+        }
+        if (track_jit && ended > begun) {
+            long long frequency = 0;
+            QueryPerformanceFrequency(&frequency);
+            if (frequency > 0) {
+                const double ns = (ended - begun) * 1.0e9 / frequency;
+                g_record.jit_begin_wait_ns = ns > 2.0e8 ? 200000000u : (unsigned)ns;
+            }
+        }
     }
     g_frame_open = 1;
     __atomic_store_n(&g_frame_thread, (uint32_t)GetCurrentThreadId(), __ATOMIC_RELAXED);
@@ -8454,14 +8488,28 @@ void release_android_surface()
 }
 #endif
 
+uint32_t limit_present_queue()
+{
+#ifdef _WIN32
+    return configured_frame_rate() != 30u && swapchain_fifo();
+#else
+    return 0;
+#endif
+}
+
 void create_swapchain()
 {
     g_swapchain_revision = port_config_revision();
     const uint32_t fifo = swapchain_fifo();
-    g_swapchain_fifo = fifo;
+    __atomic_store_n(&g_swapchain_fifo, fifo, __ATOMIC_RELEASE);
     uint32_t width = 0, height = 0;
     desired_swapchain_extent(&width, &height, &g_swapchain_window_revision);
-    gpu_result result = gpu_swapchain_create(g_gpu, width, height, fifo);
+    g_swapchain_limit_queue = limit_present_queue();
+    gpu_result result = gpu_swapchain_create(g_gpu, width, height, fifo, g_swapchain_limit_queue);
+#ifdef _WIN32
+    // Only a successful FIFO present can take over the software clock.
+    __atomic_store_n(&g_display_pacing, 0u, __ATOMIC_RELEASE);
+#endif
     if (result != k_gpu_ok) {
         device_log_text("swapchain creation failed: ");
         port_write_error(gpu_result_string(result));
@@ -9618,6 +9666,9 @@ void PORT_MS_ABI port_vulkan_device_shutdown(void)
         gpu_sampler_destroy(g_gpu, g_lut_sampler);
     g_lut_sampler = GPU_NULL_HANDLE;
     if (g_window) {
+#ifdef _WIN32
+        __atomic_store_n(&g_display_pacing, 0u, __ATOMIC_RELEASE);
+#endif
         gpu_swapchain_destroy(g_gpu);
         gpu_surface_destroy(g_gpu);
 #ifdef __ANDROID__
@@ -9748,6 +9799,91 @@ void PORT_MS_ABI port_vk_record_drain(void)
     if (record_owner()) return record_wait(record_head(), "drain");
     s_record_client client;
     if (client.admitted) record_wait(record_head(), "drain");
+}
+
+static long long jit_now_counter()
+{
+    long long now = 0;
+    QueryPerformanceCounter(&now);
+    return now;
+}
+
+static long long jit_frequency()
+{
+    long long freq = 0;
+    QueryPerformanceFrequency(&freq);
+    return freq;
+}
+
+static unsigned jit_ticks_to_ns(long long ticks)
+{
+    const long long freq = jit_frequency();
+    if (ticks <= 0 || freq <= 0)
+        return 0;
+    if (ticks >= freq)
+        return 1000000000u; // an interrupted frame is outside the pacing sample window
+    const unsigned long long ns = (unsigned long long)ticks * 1000000000ull / (unsigned long long)freq;
+    return ns > 0xffffffffull ? 0xffffffffu : (unsigned)ns;
+}
+
+static long long jit_ns_to_ticks(unsigned ns)
+{
+    const long long freq = jit_frequency();
+    if (!ns || freq <= 0)
+        return 0;
+    return (long long)((unsigned long long)ns * (unsigned long long)freq / 1000000000ull);
+}
+
+static void jit_sleep_until(long long deadline)
+{
+    if (deadline <= 0)
+        return;
+    const long long freq = jit_frequency();
+    if (freq <= 0)
+        return;
+    const long long chunk = freq / 125; // 8 ms chunks so shutdown/window-close stays responsive
+    for (;;) {
+        if (__atomic_load_n(&g_window_closed, __ATOMIC_ACQUIRE))
+            return;
+        const long long now = jit_now_counter();
+        if (now >= deadline)
+            return;
+        if (deadline - now > chunk * 2)
+            port_sleep_until_counter(now + chunk);
+        else {
+            port_sleep_until_counter(deadline);
+            return;
+        }
+    }
+}
+
+void PORT_MS_ABI port_vk_wait_for_present(int active)
+{
+    if (!active) {
+        __atomic_store_n(&g_record.jit_active, 0u, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_record.jit_want_sleep, 0u, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_record.jit_wake_start, 0ll, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_record.jit_wake_counter, 0ll, __ATOMIC_RELEASE);
+        return;
+    }
+    if (__atomic_load_n(&g_swapchain_fifo, __ATOMIC_ACQUIRE)) {
+        // Refresh-matched FIFO: hardware Present/acquire is the VBlank clock.
+        __atomic_store_n(&g_record.jit_active, 0u, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_record.jit_want_sleep, 0u, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_record.jit_wake_start, 0ll, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_record.jit_wake_counter, 0ll, __ATOMIC_RELEASE);
+        port_vk_record_drain();
+        return;
+    }
+    __atomic_store_n(&g_record.jit_active, 1u, __ATOMIC_RELEASE);
+    // Wait for a fresh submission timestamp only when the GPU limits throughput.
+    const bool need_submit = __atomic_load_n(&g_record.jit_want_sleep, __ATOMIC_ACQUIRE) != 0;
+    if (need_submit && record_remote() && record_owner() && g_record.prev_present_seq == record_head())
+        record_wait(g_record.prev_present_seq, "present");
+    const long long deadline = __atomic_load_n(&g_record.jit_wake_counter, __ATOMIC_ACQUIRE);
+    if (deadline > 0)
+        jit_sleep_until(deadline);
+    __atomic_store_n(&g_record.jit_wake_start, jit_now_counter(), __ATOMIC_RELEASE);
 }
 
 // Final release and BlockUntilNotBusy only fence packets that can still use
@@ -13142,6 +13278,46 @@ static void switch_shader_pack_after_present()
     }
 }
 
+static gpu_result submit_present_frame(bool readback)
+{
+    const bool active = !readback && !g_swapchain_fifo &&
+                        __atomic_load_n(&g_record.jit_active, __ATOMIC_ACQUIRE) != 0;
+    const bool single_submit = g_record.jit_last_frame_serial != 0 &&
+                               g_frame_serial == g_record.jit_last_frame_serial + 1u;
+    const long long wake_start = active ? __atomic_load_n(&g_record.jit_wake_start, __ATOMIC_ACQUIRE) : 0;
+    const gpu_result r = submit_frame(readback ? 1u : 0u);
+    g_record.jit_last_frame_serial = g_frame_serial;
+    if (active && r == k_gpu_ok) {
+        const long long t_submit = jit_now_counter();
+        s_gpu_stats stats = {};
+        gpu_get_stats(g_gpu, &stats);
+        const unsigned gpu_ns = stats.gpu_frame_ms > 0.0f && stats.gpu_frame_ms < 200.0f
+                                    ? (unsigned)(stats.gpu_frame_ms * 1.0e6f) : 0u;
+        if (!single_submit) {
+            const unsigned total_ns = (wake_start > 0 && t_submit > wake_start)
+                                          ? jit_ticks_to_ns(t_submit - wake_start)
+                                          : 0u;
+            g_record.jit.observe_split(total_ns);
+        } else {
+            const unsigned begin_wait_ns = g_record.jit_begin_wait_ns;
+            const unsigned cpu_submit_ns = (wake_start > 0 && t_submit > wake_start)
+                                               ? jit_ticks_to_ns(t_submit - wake_start)
+                                               : 0u;
+            const unsigned pure_cpu_ns = cpu_submit_ns > begin_wait_ns ? cpu_submit_ns - begin_wait_ns : 0u;
+            g_record.jit.observe_async(gpu_ns, pure_cpu_ns, begin_wait_ns, true);
+        }
+        const unsigned delay_ns = single_submit ? g_record.jit.sleep_ns() : 0u;
+        __atomic_store_n(&g_record.jit_want_sleep, g_record.jit.sleep_ns() != 0u ? 1u : 0u, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_record.jit_wake_counter, delay_ns ? t_submit + jit_ns_to_ticks(delay_ns) : 0ll,
+                         __ATOMIC_RELEASE);
+    } else {
+        g_record.jit.reset();
+        __atomic_store_n(&g_record.jit_want_sleep, 0u, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_record.jit_wake_counter, 0ll, __ATOMIC_RELEASE);
+    }
+    return r;
+}
+
 void PORT_MS_ABI port_vk_present(const void *front_buffer)
 {
     if (record_remote()) {
@@ -13245,7 +13421,7 @@ void PORT_MS_ABI port_vk_present(const void *front_buffer)
         bool recreate = win_revision != g_swapchain_window_revision;
         if (revision != g_swapchain_revision) {
             g_swapchain_revision = revision;
-            if (swapchain_fifo() != g_swapchain_fifo)
+            if (swapchain_fifo() != g_swapchain_fifo || limit_present_queue() != g_swapchain_limit_queue)
                 recreate = true;
         }
         if (recreate)
@@ -13259,6 +13435,10 @@ void PORT_MS_ABI port_vk_present(const void *front_buffer)
         if (result == k_gpu_surface_lost && g_android_surface) release_android_surface();
 #endif
         acquired = result == k_gpu_ok || result == k_gpu_suboptimal;
+#ifdef _WIN32
+        if (!acquired)
+            __atomic_store_n(&g_display_pacing, 0u, __ATOMIC_RELEASE);
+#endif
         if (acquired) {
             const uint32_t w = display ? scanout_desc.width : g_back_buffer_width * g_res_scale;
             const uint32_t h = display ? scanout_desc.height : g_back_buffer_height * g_res_scale;
@@ -13270,10 +13450,19 @@ void PORT_MS_ABI port_vk_present(const void *front_buffer)
 #ifdef HALO3_64BIT
     xe_readback_prefetch();
 #endif
-    submit_frame(capture || g_resolve_dump_count != 0 ? 1u : 0u);
+    const gpu_result submitted = submit_present_frame(capture || g_resolve_dump_count != 0);
     g_frame_open = 0;
+    if (submitted != k_gpu_ok) {
+#ifdef _WIN32
+        __atomic_store_n(&g_display_pacing, 0u, __ATOMIC_RELEASE);
+#endif
+        return;
+    }
     if (acquired) {
         gpu_result result = gpu_swapchain_present(g_gpu);
+#ifdef _WIN32
+        __atomic_store_n(&g_display_pacing, result == k_gpu_ok && g_swapchain_fifo, __ATOMIC_RELEASE);
+#endif
 #ifdef __ANDROID__
         if (result == k_gpu_surface_lost) release_android_surface();
 #endif
@@ -13338,6 +13527,17 @@ uint32_t PORT_MS_ABI port_vk_frame_rate(void)
             return bg;
     }
     return rate;
+}
+
+uint32_t PORT_MS_ABI port_vk_uses_wall_clock(void)
+{
+    const uint32_t rate = port_vk_frame_rate();
+#ifdef _WIN32
+    const bool fifo = rate > 30 && __atomic_load_n(&g_display_pacing, __ATOMIC_ACQUIRE) && port_window_is_focused();
+    return use_wall_clock(rate, fifo ? port_window_refresh_rate() : 0, fifo, fifo ? port_vk_frame_blanks() : 1);
+#else
+    return use_wall_clock(rate, 0, false, 1);
+#endif
 }
 
 uint32_t PORT_MS_ABI port_vk_vertical_blank_rate(int clock_thread)

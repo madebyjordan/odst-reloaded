@@ -146,6 +146,20 @@ RUN mkdir -p /opt/appimage \
  && echo "${APPIMAGE_RT_SHA256}  /opt/appimage/runtime-x86_64" | sha256sum -c - \
  && chmod 0755 /opt/appimage/runtime-x86_64
 
+# Gamepad-only SDL3. Keep this after the toolchains so input updates reuse them.
+ARG SDL_VERSION=3.4.22
+ARG SDL_SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+ARG UDEV_DEV_SHA256=bb3bc12a1c973805fdee8f19900646df9cca4dda13f320879f5e4d81ffcfcf1d
+COPY build-sdl3.sh /tmp/build-sdl3.sh
+RUN mkdir /tmp/sdl && cd /tmp/sdl \
+ && curl -fsSL -o sdl.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-${SDL_VERSION}/SDL3-${SDL_VERSION}.tar.gz" \
+ && echo "${SDL_SHA256}  sdl.tar.gz" | sha256sum -c - \
+ && curl -fsSL -o udev.deb "https://archive.debian.org/debian/pool/main/s/systemd/libudev-dev_247.3-7+deb11u5_amd64.deb" \
+ && echo "${UDEV_DEV_SHA256}  udev.deb" | sha256sum -c - \
+ && tar -xzf sdl.tar.gz --strip-components=1 \
+ && bash /tmp/build-sdl3.sh /opt/sdl3 \
+ && cd / && rm -rf /tmp/sdl /tmp/build-sdl3.sh
+
 # Record full build manifest inside the image for reproducibility audits.
 RUN { echo "# halo3-odst PC port unified reproducible build image (Debian 11 glibc 2.31 + LLVM 22.1.8 + MinGW-w64 13.0.0)"; \
       ldd --version | head -1; \
@@ -160,6 +174,7 @@ RUN { echo "# halo3-odst PC port unified reproducible build image (Debian 11 gli
       flatpak --version; \
       ostree --version | head -1; \
       echo "zlib-static ${ZLIB_VERSION} sha256=${ZLIB_SHA256}"; \
+      echo "SDL3-static ${SDL_VERSION} sha256=${SDL_SHA256} udev-dev-sha256=${UDEV_DEV_SHA256}"; \
       echo "appimage-type2-runtime ${APPIMAGE_RT_TAG} sha256=${APPIMAGE_RT_SHA256}"; \
       echo "# packages"; \
       dpkg-query -W -f='${Package}=${Version} (${Architecture})\n' | sort; \

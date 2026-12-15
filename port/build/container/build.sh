@@ -130,6 +130,7 @@ fi
       fi
       cmake -S /src/port/build -B "$bdir" -G Ninja \
         -DCMAKE_TOOLCHAIN_FILE=/src/port/build/toolchains/x86_64-linux-gnu.cmake \
+        -DHALO3_SDL3_ROOT=/opt/sdl3 \
         -DCMAKE_BUILD_TYPE="$build_type" \
         "${extra_cmake[@]}" \
         > "$bdir/configure.log" 2>&1 \
@@ -393,6 +394,8 @@ fi
       printf "%s\n" "$version"               > "$appdir/usr/share/halo3-odst/VERSION"
       printf "%s\n" "$shader_abi"            > "$appdir/usr/share/halo3-odst/SHADER_ABI"
       cp /etc/odst-build-manifest            "$appdir/usr/share/halo3-odst/BUILD_MANIFEST"
+      cp /opt/sdl3/LICENSE.txt "$appdir/usr/share/halo3-odst/SDL3-LICENSE.txt"
+      install -m644 /src/NOTICE "$appdir/usr/share/halo3-odst/NOTICE.txt"
       install -m644 /src/recomplauncher.json "$appdir/recomplauncher.json"
       cp /src/port/packaging/AppRun              "$appdir/AppRun"
       cp /src/port/packaging/halo3-odst.desktop  "$appdir/halo3-odst.desktop"
@@ -467,6 +470,8 @@ EOF
       printf "%s\n" "$version"               > "$fpdir/files/share/halo3-odst/VERSION"
       printf "%s\n" "$shader_abi"            > "$fpdir/files/share/halo3-odst/SHADER_ABI"
       cp /etc/odst-build-manifest            "$fpdir/files/share/halo3-odst/BUILD_MANIFEST"
+      cp /opt/sdl3/LICENSE.txt "$fpdir/files/share/halo3-odst/SDL3-LICENSE.txt"
+      install -m644 /src/NOTICE "$fpdir/files/share/halo3-odst/NOTICE.txt"
       install -m644 /src/recomplauncher.json "$fpdir/files/recomplauncher.json"
 
       cp "/src/port/packaging/${app_id}.desktop"      "$fpdir/files/share/applications/${app_id}.desktop"
@@ -566,6 +571,7 @@ EOF
       printf "%s\n" "$version"                    > "$WIN_STAGE/VERSION"
       printf "%s\n" "$shader_abi"                 > "$WIN_STAGE/SHADER_ABI"
       cp /etc/odst-build-manifest                 "$WIN_STAGE/BUILD_MANIFEST.txt"
+      install -m644 /src/NOTICE "$WIN_STAGE/bin/NOTICE.txt"
       install -m644 /src/recomplauncher.json      "$WIN_STAGE/recomplauncher.json"
 
       # Both the installer and portable zip carry the same program files. Exclude player data and portable.txt.

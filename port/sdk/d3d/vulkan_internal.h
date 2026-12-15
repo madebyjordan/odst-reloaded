@@ -610,6 +610,7 @@ struct s_vulkan_backend {
     uint32_t swapchain_width;
     uint32_t swapchain_height;
     uint32_t swapchain_image_count;
+    uint32_t limit_present_queue;
     VkImage *swapchain_images;
     uint32_t *swapchain_layouts;
     VkSemaphore *present_semaphores;      /* per image: the frame that drew it signals, present waits */

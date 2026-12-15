@@ -3,6 +3,9 @@
 // first, and the game's main() is __real_main. Static destructors are registered with glibc's atexit and run by
 // exit().
 #include "../input/port_input.h"
+#ifdef HALO3_SDL3_GAMEPAD
+#include "gamepad_sdl_linux.h"
+#endif
 #include "port_config.h"
 #include "port_runtime.h"
 
@@ -56,8 +59,14 @@ int __wrap_main(int argc, char **argv, char **envp)
 {
     (void)argc; (void)argv; (void)envp;
     port_write_error("port: entering main()\n");
+#ifdef HALO3_SDL3_GAMEPAD
+    port_sdl_gamepads_init();
+#endif
     const int code = __real_main();
     port_exit_flush();
+#ifdef HALO3_SDL3_GAMEPAD
+    port_sdl_gamepads_quit();
+#endif
     port_input_hardware_shutdown();
     exit(code);
 }

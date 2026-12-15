@@ -1043,9 +1043,9 @@ gpu_result op_surface_create(s_gpu_backend *gpu, uint32_t window_system, void *d
     }
 }
 void op_surface_destroy(s_gpu_backend *gpu) { vulkan_surface_destroy(vk(gpu)); }
-gpu_result op_swapchain_create(s_gpu_backend *gpu, uint32_t width, uint32_t height, uint32_t vsync)
+gpu_result op_swapchain_create(s_gpu_backend *gpu, uint32_t width, uint32_t height, uint32_t vsync, uint32_t limit_queue)
 {
-    return gpu_result_of(vulkan_swapchain_create(vk(gpu), width, height, vsync));
+    return gpu_result_of(vulkan_swapchain_create(vk(gpu), width, height, vsync, limit_queue));
 }
 void op_swapchain_destroy(s_gpu_backend *gpu) { vulkan_swapchain_destroy(vk(gpu)); }
 gpu_result op_swapchain_acquire(s_gpu_backend *gpu, uint32_t *out_image_index)

@@ -702,8 +702,6 @@ static __forceinline bool main_rasterizer_thread_owns_device()
 // PC (tmp/probe/extra/high_hz_interpolation.cpp, GAME-CHANGES M2): above 30 frames a second, blends the published
 // mirror's tick-driven poses between the previous tick and this one before it is drawn.
 void render_interpolation_apply();
-// PC (port/sdk/d3d/null_device.cpp): whether frames between ticks are drawn (HALO3_FPS above 30).
-extern "C" unsigned long port_d3d_frames_between_ticks(void);
 #endif
 
 // @address 0x1a8480 ?process_published_game_state@@YAX_N@Z
@@ -2618,10 +2616,6 @@ static __forceinline bool main_bink_playback_enabled()
         result = bink_globals.enabled != 0;
     return result;
 }
-#if !defined(_XBOX) || defined(__clang__)
-extern "C" unsigned long port_d3d_vertical_blank_rate(void);
-#endif
-
 // @address 0x1a9940 main_update_idle_tasks
 extern "C" void main_update_idle_tasks()
 {
@@ -2984,7 +2978,15 @@ void main_loop()
     do {
         __int64 frame = main_loop_rasterizer_frame();
 #if !defined(_XBOX) || defined(__clang__)
-        if (!disable_main_loop_throttle && frame == last_frame && port_d3d_vertical_blank_rate() < 1000) {
+        // Wait before polling input. On a slow render keep servicing the game
+        // and network, but defer the mirror copy until it can be consumed.
+        // Latch the wall-clock decision once per iteration so main_loop,
+        // main_time_update, and input_abstraction never split across a switch.
+        const bool wall_clock = port_d3d_latch_wall_clock();
+        const bool pace_publication = wall_clock && main_render_thread_enabled() && !disable_main_loop_throttle;
+        if (pace_publication)
+            rasterizer_main_wait_for_render_completion(16);
+        if (!disable_main_loop_throttle && frame == last_frame && !wall_clock) {
 #else
         if (!disable_main_loop_throttle && frame == last_frame) {
 #endif
@@ -3003,9 +3005,15 @@ void main_loop()
             c_rasterizer::dispose();
         } else {
             main_thread_process_pending_messages();
-            publish_waiting_gamestate();
+#if !defined(_XBOX) || defined(__clang__)
+            if (!pace_publication)
+#endif
+                publish_waiting_gamestate();
             main_loop_body();
-            publish_waiting_gamestate();
+#if !defined(_XBOX) || defined(__clang__)
+            if (!pace_publication || !rasterizer_main_render_busy())
+#endif
+                publish_waiting_gamestate();
         }
         bool render_thread_requested = main_loop_render_thread_requested();
         if (render_thread_requested != single_threaded) {

@@ -110,8 +110,19 @@ endif()
 set(halo3_includes
     "${HALO3_PORT}/sdk/include"
     "${HALO3_REPO}/include")
+set(halo3_compat "${HALO3_PORT}/sdk/xdk-compat")
+if(CMAKE_HOST_WIN32)
+  # On a Windows host PPCIntrinsics.h also matches ppcintrinsics.h, so the
+  # case forwarders recurse through the port's #include_next overrides.
+  # Keep the relative CRT override without putting those forwarders on the path.
+  # Linux hosts still need them even when cross-compiling for Windows.
+  set(halo3_compat "${CMAKE_CURRENT_BINARY_DIR}/xdk-compat-win")
+  file(MAKE_DIRECTORY "${halo3_compat}/include/xbox")
+  configure_file("${HALO3_PORT}/sdk/xdk-compat/Source/crt/intrin.h"
+                 "${halo3_compat}/Source/crt/intrin.h" COPYONLY)
+endif()
 set(halo3_system_includes
-    "${HALO3_PORT}/sdk/xdk-compat/include/xbox"
+    "${halo3_compat}/include/xbox"
     "${HALO3_REPO}/metadata/judge-inputs"
     "${halo3_sdk_headers}")
 
@@ -165,6 +176,23 @@ list(FILTER halo3_runtime_sources EXCLUDE REGEX "_(windows|linux)\\.c$")
 file(GLOB halo3_runtime_target_sources CONFIGURE_DEPENDS "${HALO3_PORT}/sdk/*/*_${HALO3_PORT_TARGET}.c")
 list(APPEND halo3_runtime_sources ${halo3_runtime_target_sources})
 add_library(halo3_runtime OBJECT ${halo3_runtime_sources})
+if(HALO3_PORT_TARGET STREQUAL "linux" AND HALO3_PORT_ARCH STREQUAL "x86_64")
+  set(HALO3_SDL3_ROOT "" CACHE PATH "Static SDL3 prefix for Linux gamepad input")
+  set(sdl3_archive "")
+  if(HALO3_SDL3_ROOT)
+    set(sdl3_archive "${HALO3_SDL3_ROOT}/lib/libSDL3.a")
+    if(NOT EXISTS "${sdl3_archive}" OR NOT EXISTS "${HALO3_SDL3_ROOT}/include/SDL3/SDL.h")
+      message(FATAL_ERROR "Incomplete SDL3 installation in ${HALO3_SDL3_ROOT}")
+    endif()
+    foreach(source entry_linux input_linux gamepad_sdl_linux)
+      set_property(SOURCE "${HALO3_PORT}/sdk/runtime/${source}.c" APPEND PROPERTY COMPILE_DEFINITIONS HALO3_SDL3_GAMEPAD=1)
+    endforeach()
+    set_property(SOURCE "${HALO3_PORT}/sdk/runtime/gamepad_sdl_linux.c" APPEND PROPERTY
+                 INCLUDE_DIRECTORIES "${HALO3_SDL3_ROOT}/include")
+  endif()
+  # probe64.sh consumes the configured archive, including out-of-tree dev builds.
+  file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/sdl3-archive.txt" CONTENT "${sdl3_archive}")
+endif()
 # Some compiler caches omit C23 #embed inputs from their direct-mode cache key.
 include("${HALO3_PORT}/tools/keycaps.cmake")
 foreach(face IN ITEMS halo3 halo3_tvnord halo3_agency)
@@ -237,6 +265,11 @@ endif()
 file(GLOB halo3_sdk_sources CONFIGURE_DEPENDS "${HALO3_PORT}/sdk/*/*.cpp")
 list(FILTER halo3_sdk_sources EXCLUDE REGEX "/sdk/d3d/(vulkan|gpu|xenos)_[^/]*\\.cpp$")
 add_library(halo3_sdk OBJECT ${halo3_sdk_sources})
+if(CMAKE_HOST_WIN32)
+  # The device uses texture_convert.h's compiler types. The host's stdint.h
+  # pulls Visual Studio CRT declarations into the cleanroom Xbox headers.
+  set_property(SOURCE "${HALO3_PORT}/sdk/d3d/null_device.cpp" APPEND PROPERTY COMPILE_OPTIONS -nostdlibinc)
+endif()
 target_compile_definitions(halo3_sdk PRIVATE ${halo3_defines})
 target_compile_options(halo3_sdk PRIVATE ${halo3_flags} "SHELL:-include ${HALO3_PORT}/sdk/runtime/port_abi.h")
 target_include_directories(halo3_sdk PRIVATE ${halo3_includes})

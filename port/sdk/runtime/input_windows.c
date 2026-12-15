@@ -1,4 +1,5 @@
-// port/sdk/runtime (Windows host): hardware gamepads through the host's XInput, loaded at run time (xinput1_4.dll,
+// port/sdk/runtime (Windows host): XInput plus native DualSense input from the window's Raw Input messages.
+// XInput is loaded at run time (xinput1_4.dll,
 // else xinput1_3.dll, else xinput9_1_0.dll), so the port still starts where none is installed. XINPUT_GAMEPAD has the
 // Xbox 360 layout already; the Guide button comes from XInputGetStateEx (ordinal 100 of xinput1_3 / 1_4, the one
 // export that reports it) where the host has it. Interface: port/sdk/input/port_input.h.
@@ -7,8 +8,10 @@
 // rumble_filter.h so slow Bluetooth XInputSetState calls never block the game loop, XInputGetState, or other
 // controllers in 4-player play.
 #include "../input/port_input.h"
+#include "../input/dualsense.h"
 #include "../input/rumble_filter.h"
 #include "../kernel/win32_host.h"
+#include "port_runtime.h"
 
 PORT_HOST_IMPORT(void *, LoadLibraryA, 4, (const char *name));
 PORT_HOST_IMPORT(int, FreeLibrary, 4, (void *module));
@@ -55,6 +58,89 @@ typedef struct {
 } x_slot;
 static x_slot g_slots[PORT_INPUT_USER_COUNT];
 static int g_shutdown;
+
+// The window owns the HID stream. Keep the latest state and rising edges
+// between game polls, without doing any device I/O on the polling thread.
+typedef struct {
+    void *device;
+    port_input_gamepad current;
+    unsigned short pressed;
+    unsigned char lt, rt;
+    unsigned long long last_poll;
+} dualsense_slot;
+static dualsense_slot g_sony[PORT_INPUT_USER_COUNT];
+static void *g_sony_lock;
+
+void port_input_dualsense_report(void *device, const unsigned char *report, unsigned size)
+{
+    port_input_gamepad pad;
+    if (!device || !port_dualsense_decode(report, size, &pad)) return;
+    host_AcquireSRWLockExclusive(&g_sony_lock);
+    dualsense_slot *slot = 0;
+    for (unsigned i = 0; i < PORT_INPUT_USER_COUNT; ++i) {
+        if (g_sony[i].device == device) {
+            slot = &g_sony[i];
+            break;
+        }
+        if (!slot && !g_sony[i].device) slot = &g_sony[i];
+    }
+    const int added = slot && !slot->device;
+    if (slot) {
+        slot->device = device;
+        slot->pressed |= pad.buttons & ~slot->current.buttons;
+        if (pad.left_trigger > slot->current.left_trigger && pad.left_trigger > slot->lt)
+            slot->lt = pad.left_trigger;
+        if (pad.right_trigger > slot->current.right_trigger && pad.right_trigger > slot->rt)
+            slot->rt = pad.right_trigger;
+        slot->current = pad;
+    }
+    host_ReleaseSRWLockExclusive(&g_sony_lock);
+    if (added)
+        port_write_error(size == 64 ? "port: input: DualSense USB (Raw Input)\n" :
+                                     "port: input: DualSense Bluetooth (Raw Input)\n");
+}
+
+void port_input_dualsense_remove(void *device)
+{
+    host_AcquireSRWLockExclusive(&g_sony_lock);
+    for (unsigned i = 0; i < PORT_INPUT_USER_COUNT; ++i)
+        if (!device || g_sony[i].device == device)
+            __builtin_memset(&g_sony[i], 0, sizeof(g_sony[i]));
+    host_ReleaseSRWLockExclusive(&g_sony_lock);
+}
+
+void port_input_dualsense_blur(void)
+{
+    host_AcquireSRWLockExclusive(&g_sony_lock);
+    for (unsigned i = 0; i < PORT_INPUT_USER_COUNT; ++i) {
+        void *device = g_sony[i].device;
+        __builtin_memset(&g_sony[i], 0, sizeof(g_sony[i]));
+        g_sony[i].device = device;
+    }
+    host_ReleaseSRWLockExclusive(&g_sony_lock);
+}
+
+static int dualsense_state(unsigned long user, port_input_gamepad *out, int poll)
+{
+    host_AcquireSRWLockExclusive(&g_sony_lock);
+    dualsense_slot *slot = &g_sony[user];
+    const int connected = slot->device != 0;
+    if (connected && out) {
+        *out = slot->current;
+        if (poll) {
+            const unsigned long long now = host_GetTickCount64();
+            if (slot->last_poll && now - slot->last_poll <= PORT_INPUT_TAP_WINDOW_MS) {
+                out->buttons |= slot->pressed;
+                if (slot->lt > out->left_trigger) out->left_trigger = slot->lt;
+                if (slot->rt > out->right_trigger) out->right_trigger = slot->rt;
+            }
+            slot->last_poll = now;
+            slot->pressed = slot->lt = slot->rt = 0;
+        }
+    }
+    host_ReleaseSRWLockExclusive(&g_sony_lock);
+    return connected;
+}
 
 static int __stdcall init_xinput(void **once, void *parameter, void **context)
 {
@@ -177,11 +263,9 @@ static unsigned long __stdcall rumble_worker_main(void *parameter)
     }
 }
 
-int port_input_hardware_state(unsigned long user, port_input_gamepad *out, int poll)
+static int xinput_state(unsigned long user, port_input_gamepad *out)
 {
-    (void)poll; // XInput reports state only: no taps to keep between polls (port_input.h)
-    __builtin_memset(out, 0, sizeof(*out));
-    if (user >= PORT_INPUT_USER_COUNT || !load())
+    if (!load())
         return 0;
     x_slot *slot = &g_slots[user];
     if (!lock_slot(slot))
@@ -199,13 +283,22 @@ int port_input_hardware_state(unsigned long user, port_input_gamepad *out, int p
     return result == 0;
 }
 
+int port_input_hardware_state(unsigned long user, port_input_gamepad *out, int poll)
+{
+    __builtin_memset(out, 0, sizeof(*out));
+    if (user >= PORT_INPUT_USER_COUNT) return 0;
+    // Steam Input and DS4Windows can already expose this pad through XInput.
+    // Use one source per slot. XInput's disconnected retry timer must never
+    // delay native reports, including the first one after a hot plug.
+    return xinput_state(user, out) || dualsense_state(user, out, poll);
+}
+
 int port_input_hardware_vibration(unsigned long user, unsigned short left, unsigned short right)
 {
-    if (user >= PORT_INPUT_USER_COUNT || !load() || g_xinput.XInputSetState == 0)
-        return 0;
+    if (user >= PORT_INPUT_USER_COUNT) return 0;
     x_slot *slot = &g_slots[user];
-    if (!__atomic_load_n(&slot->connected, __ATOMIC_ACQUIRE))
-        return 0;
+    if (!__atomic_load_n(&slot->connected, __ATOMIC_ACQUIRE) || !load() || g_xinput.XInputSetState == 0)
+        return dualsense_state(user, 0, 0); // input only, no Sony output reports
     void *wake = 0;
     host_AcquireSRWLockExclusive(&slot->rumble_lock);
     int changed = port_rumble_set_target(&slot->rumble, left, right);

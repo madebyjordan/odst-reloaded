@@ -792,7 +792,7 @@ struct s_gpu_backend_ops {
     /* presentation */
     gpu_result (*surface_create)(s_gpu_backend *gpu, uint32_t window_system, void *display, uintptr_t window);
     void (*surface_destroy)(s_gpu_backend *gpu);
-    gpu_result (*swapchain_create)(s_gpu_backend *gpu, uint32_t width, uint32_t height, uint32_t vsync);
+    gpu_result (*swapchain_create)(s_gpu_backend *gpu, uint32_t width, uint32_t height, uint32_t vsync, uint32_t limit_queue);
     void (*swapchain_destroy)(s_gpu_backend *gpu);
     gpu_result (*swapchain_acquire)(s_gpu_backend *gpu, uint32_t *out_image_index);
     void (*cmd_blit_to_swapchain)(s_gpu_backend *gpu, s_gpu_render_target *target);
@@ -1199,8 +1199,8 @@ GPU_INLINE int gpu_occlusion_result(s_gpu_backend *gpu, uint32_t serial, uint32_
 GPU_INLINE gpu_result gpu_surface_create(s_gpu_backend *gpu, uint32_t window_system, void *display, uintptr_t window)
 { return gpu->ops->surface_create(gpu, window_system, display, window); }
 GPU_INLINE void gpu_surface_destroy(s_gpu_backend *gpu) { gpu->ops->surface_destroy(gpu); }
-GPU_INLINE gpu_result gpu_swapchain_create(s_gpu_backend *gpu, uint32_t width, uint32_t height, uint32_t vsync)
-{ return gpu->ops->swapchain_create(gpu, width, height, vsync); }
+GPU_INLINE gpu_result gpu_swapchain_create(s_gpu_backend *gpu, uint32_t width, uint32_t height, uint32_t vsync, uint32_t limit_queue)
+{ return gpu->ops->swapchain_create(gpu, width, height, vsync, limit_queue); }
 GPU_INLINE void gpu_swapchain_destroy(s_gpu_backend *gpu) { gpu->ops->swapchain_destroy(gpu); }
 GPU_INLINE gpu_result gpu_swapchain_acquire(s_gpu_backend *gpu, uint32_t *out_image_index)
 { return gpu->ops->swapchain_acquire(gpu, out_image_index); }
