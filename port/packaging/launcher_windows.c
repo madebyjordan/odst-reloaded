@@ -43,6 +43,7 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 #define IDC_LNK_PROFILE   1009
 #define IDC_CHK_SKIP      1010
 #define IDC_LNK_UPDATE    1011
+#define IDC_BTN_RELOADED  1024
 #define IDC_STATUS_GAME   1012
 #define IDC_BTN_UPDATE    1013
 #define IDC_LNK_NOTES     1014
@@ -150,6 +151,7 @@ typedef struct {
     int      notes_open;  // those notes are on screen
     int      notes_scroll; // how far down they are scrolled, in pixels
     volatile int updating; // it is being installed now: one of UPDATE_*
+    int upgrade_reloaded;  // explicit handoff, never an automatic game update
     HANDLE   update_cancel; // set to ask the updater to stop
     int      switching;   // another version was chosen: what the look for it finds is installed at once
     int      look_again;  // a version was chosen while a look was under way: look again when it is over
@@ -178,10 +180,10 @@ typedef struct {
 
 static LauncherConfig g_cfg;
 static UiState        g_ui;
-static int            prepare_only, direct_play, repair_mode;
+static int            prepare_only, direct_play, repair_mode, reloaded_play;
 
 static void launcher_error(const wchar_t *msg, const wchar_t *title) {
-    if (prepare_only || direct_play || g_cfg.headless) {
+    if (prepare_only || (direct_play && !reloaded_play) || g_cfg.headless) {
         fwprintf(stderr, L"%ls: %ls\n", title, msg);
         fflush(stderr);
     } else {
@@ -525,12 +527,12 @@ static void load_launcher_prefs(void) {
     if (!g_cfg.profile_from_cli) {
         wchar_t env_w[64] = {0};
         char env_a[64] = {0};
-        if (GetEnvironmentVariableW(L"ODST_PROFILE_NAME", env_w, 64) == 0) {
-            GetEnvironmentVariableW(L"ODST_GAMERTAG", env_w, 64);
-        }
-        if (env_w[0]) WideCharToMultiByte(CP_UTF8, 0, env_w, -1, env_a, sizeof(env_a), NULL, NULL);
-        if (env_a[0] && gamertag_valid(env_a)) {
-            snprintf(g_cfg.profile_name, sizeof(g_cfg.profile_name), "%s", env_a);
+        DWORD length = GetEnvironmentVariableW(L"ODST_PROFILE_NAME", env_w, 64);
+        if (!length) length = GetEnvironmentVariableW(L"ODST_GAMERTAG", env_w, 64);
+        if (length && length < 64 &&
+            WideCharToMultiByte(CP_UTF8, 0, env_w, -1, env_a, sizeof(env_a), NULL, NULL) &&
+            gamertag_valid(env_a)) {
+            snprintf(g_cfg.profile_name, sizeof(g_cfg.profile_name), "%.*s", GAMERTAG_MAX, env_a);
         } else if (saved_profile[0] && gamertag_valid(saved_profile)) {
             snprintf(g_cfg.profile_name, sizeof(g_cfg.profile_name), "%s", saved_profile);
         } else {
@@ -620,7 +622,7 @@ static int commit_selected_profile(wchar_t *err_out, size_t err_cap) {
     while (*p == ' ') p++;
     trim_ascii(typed);
     if (strlen(p) > GAMERTAG_MAX) p = "?";
-    snprintf(cleaned, sizeof(cleaned), "%s", *p ? p : "Player 1");
+    snprintf(cleaned, sizeof(cleaned), "%.*s", GAMERTAG_MAX, *p ? p : "Player 1");
 
     if (!gamertag_valid(cleaned)) {
         if (err_out) format_wide(err_out, err_cap, L"A gamertag starts with a letter and has up to 15 letters, numbers and single spaces.");
@@ -1783,7 +1785,7 @@ static int run_update_script(int force, int report, int check_only, const wchar_
         !join_path(powershell, PATH_CAP, system_dir, L"WindowsPowerShell\\v1.0\\powershell.exe")) return failed;
 
     wchar_t cmd[CMD_CAP];
-    const wchar_t *argv[24];
+    const wchar_t *argv[32];
     int n = 0;
     argv[n++] = powershell;
     argv[n++] = L"-NoProfile";
@@ -1801,6 +1803,13 @@ static int run_update_script(int force, int report, int check_only, const wchar_
     if (force) argv[n++] = L"-Force";
     if (report) argv[n++] = L"-Report";
     if (check_only) argv[n++] = L"-CheckOnly";
+    if (report && !check_only && !repair_script && g_ui.upgrade_reloaded) {
+        argv[n++] = L"-UpgradeReloaded";
+        argv[n++] = L"-GameData";
+        argv[n++] = g_cfg.data_dir;
+        argv[n++] = L"-GameProfiles";
+        argv[n++] = g_cfg.profiles_dir;
+    }
     if (repair_script) argv[n++] = L"-Repair";
     if (follows_beta()) {
         argv[n++] = L"-Channel";
@@ -1959,7 +1968,7 @@ static int launch_game(void) {
     if (!g_ui.prewarming) {
         start_prewarm();
         HANDLE events[] = {g_ui.worker_thread, g_ui.prewarm_progress};
-        if (g_ui.worker_thread && g_ui.prewarm_progress && !g_cfg.headless &&
+        if (g_ui.worker_thread && g_ui.prewarm_progress && !g_cfg.headless && !direct_play &&
             WaitForMultipleObjects(2, events, FALSE, INFINITE) == WAIT_OBJECT_0 + 1)
             run_setup_gui(GetModuleHandleW(NULL), 0);
         if (g_ui.worker_thread) {
@@ -2283,6 +2292,9 @@ game_path_error:
     return 1;
 }
 
+#define RELOADED_ODST
+#include "launcher_reloaded.h"
+
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdShow) {
     (void)hPrev; (void)lpCmdLine; (void)nCmdShow;
 
@@ -2290,7 +2302,14 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
     LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     // Easy Setup passes the mode first. Initialization errors must be windowless too.
     prepare_only = argc > 1 && _wcsicmp(argv[1], L"--prepare") == 0;
-    direct_play = argc > 1 && _wcsicmp(argv[1], L"--play") == 0;
+    int reloaded = argc == 1 && !(GetAsyncKeyState(VK_SHIFT) & 0x8000) ? reloaded_default_play() : 0;
+    if (reloaded < 0) {
+        LocalFree(argv);
+        launcher_error(L"Open Halo Reloaded to select a profile and finish setting up Halo 3: ODST.", L"Halo Reloaded");
+        return 78;
+    }
+    reloaded_play = reloaded;
+    direct_play = reloaded_play || (argc > 1 && _wcsicmp(argv[1], L"--play") == 0);
     if (!init_defaults()) {
         if (argv) LocalFree(argv);
         launcher_error(L"The installation path or an ODST environment path is too long.", L"Halo 3: ODST - Path Error");
@@ -2313,6 +2332,8 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmdLine, int nCmdSh
         wchar_t reason[256];
         if (!prepared_version_current()) wcscpy(reason, L"Run Easy Setup to prepare Halo 3: ODST.");
         else if (check_setup_ready(reason, 256)) return launch_game();
+        if (reloaded_play)
+            wcscpy(reason, L"Open Halo Reloaded to finish setup or repair Halo 3: ODST.");
         launcher_error(reason, L"Halo 3: ODST Setup Required");
         return 78;
     }

@@ -17,6 +17,12 @@ Download the latest release package for your platform:
 
 Launch the app and select (or drag and drop) your retail *Halo 3: ODST* Disc 1 ISO or extracted folder to complete one-time setup.
 
+Once setup is complete, opening the ODST copy listed in Halo Reloaded starts the game with your selected profile. You can close Halo Reloaded first. Switch profiles there before your next launch.
+
+On a fresh standalone Linux setup, ODST can use the named player saved in the standard Halo 3 launcher preferences. Existing ODST choices take priority. For managed games, update Halo Reloaded and both games, select the same named player, and sign in first in the game that already shows the correct online name. Close it before starting the other game. The games keep their saves separate. There is no need to move account files.
+
+In standalone releases with **Upgrade to Halo Reloaded**, choose it and confirm to use [one launcher for ODST and Halo 3](https://github.com/madebyjordan/halo-reloaded-launcher). Existing games stay linked to their original profiles, settings and saves. The installed launcher updates itself on exit. Use **Menu → General → Automatic Updates** to change that setting or **Menu → Help → Launcher updates** to check manually. If you skip the standalone launcher, hold **Shift** on Windows or use `--setup` on Linux to reopen it.
+
 ### Repair game files
 
 Select **Repair game files** in the launcher. On Windows, hold **Shift** while opening the game if you normally skip the launcher. Repair checks the Campaign Disc 1 maps and rebuilds damaged setup files. Older installations may need a one-time rebuild. If prompted, select your ODST Disc 1 ISO. Your saves, profiles, settings and original disc folder are preserved.

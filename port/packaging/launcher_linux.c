@@ -60,6 +60,7 @@
 // ---------------------------------------------------------------------------
 typedef struct {
     char bin_dir[PATH_CAP];
+    int  no_upgrade;
     char share_dir[PATH_CAP];
     char data_dir[PATH_CAP];
     char profiles_dir[PATH_CAP];
@@ -88,11 +89,12 @@ typedef struct {
 } LauncherConfig;
 
 static LauncherConfig g_cfg;
-static int prepare_only, direct_play, repair_mode;
+static int prepare_only, direct_play, repair_mode, reloaded_play;
 
 enum {
     BTN_NONE = 0,
     BTN_PLAY,
+    BTN_RELOADED,
     BTN_ISO,
     BTN_FOLDER,
     BTN_REPAIR,
@@ -122,6 +124,7 @@ typedef struct {
     int             ready_to_play;
     int             prewarming;
     int             launch_after_ui;
+    int             upgrade_reloaded;
     int             has_error;
     int             error_only_mode;
     int             progress_pct;
@@ -442,6 +445,29 @@ static void add_profile_unique(const char *tag) {
     g_cfg.profile_count++;
 }
 
+static int user_data_folder(char path[PATH_CAP], const char *leaf);
+
+// Offer the standalone Halo 3 selection without importing its saves or account
+// files. Managed and portable copies have their own player selection.
+static void halo3_profile_choice(char out[GAMERTAG_MAX + 1]) {
+    char folder[PATH_CAP], path[PATH_CAP];
+    if (g_cfg.portable_mode || g_cfg.data_overridden || getenv("ODST_PROFILES") ||
+        getenv("RECOMPLAUNCHER") || !user_data_folder(folder, "halo3") ||
+        !join_path(path, sizeof(path), folder, "launcher.ini")) return;
+    FILE *file = fopen(path, "rb");
+    if (!file) return;
+    char line[PATH_CAP + 16];
+    while (fgets(line, sizeof(line), file)) {
+        if (strncmp(line, "profile=", 8) != 0) continue;
+        line[strcspn(line, "\r\n")] = 0;
+        const char *tag = line + 8;
+        if (gamertag_valid(tag) && !gamertag_ieq(tag, "Player 1"))
+            memcpy(out, tag, strlen(tag) + 1);
+        break;
+    }
+    fclose(file);
+}
+
 static void load_launcher_prefs(void) {
     g_cfg.profile_count = 0;
     char saved_profile[GAMERTAG_MAX + 1] = {0};
@@ -493,7 +519,9 @@ static void load_launcher_prefs(void) {
         fclose(cf);
     }
 
-    // 3. Determine active profile (CLI/env > saved launcher.ini > Player 1)
+    // 3. Keep explicit choices and existing ODST players ahead of first-run defaults.
+    char halo3_profile[GAMERTAG_MAX + 1] = {0};
+    halo3_profile_choice(halo3_profile);
     if (!g_cfg.profile_from_cli) {
         const char *env_p = getenv("ODST_PROFILE_NAME");
         if (!env_p || !env_p[0]) env_p = getenv("ODST_GAMERTAG");
@@ -501,6 +529,8 @@ static void load_launcher_prefs(void) {
             snprintf(g_cfg.profile_name, sizeof(g_cfg.profile_name), "%s", env_p);
         } else if (saved_profile[0] && gamertag_valid(saved_profile)) {
             snprintf(g_cfg.profile_name, sizeof(g_cfg.profile_name), "%s", saved_profile);
+        } else if (!catalog_n && !saved_profile[0] && halo3_profile[0]) {
+            strcpy(g_cfg.profile_name, halo3_profile);
         } else {
             snprintf(g_cfg.profile_name, sizeof(g_cfg.profile_name), "Player 1");
         }
@@ -509,6 +539,7 @@ static void load_launcher_prefs(void) {
     add_profile_unique(g_cfg.profile_name);
     add_profile_unique("Player 1");
     for (int i = 0; i < catalog_n; ++i) add_profile_unique(catalog_tmp[i]);
+    add_profile_unique(halo3_profile);
 
     // 4. Also pick up any Live-linked profiles in <data>/live_account.*.json
     DIR *ld = opendir(g_cfg.data_dir);
@@ -897,6 +928,11 @@ static int run_tool_with_progress(const char *const argv[], FILE *log_file,
                     if (p > 100) p = 100;
                     const char *msg = (endp && *endp == ' ') ? (endp + 1) : "";
                     int mapped = pct_start + (int)((p * (pct_end - pct_start)) / 100);
+                    if (g_ui.upgrade_reloaded && p >= 96) {
+                        pthread_mutex_lock(&g_ui.lock);
+                        g_ui.publishing = 1;
+                        pthread_mutex_unlock(&g_ui.lock);
+                    }
                     ui_set_status(mapped, 0, stage_label, msg);
                 } else if (line[0] == '[') {
                     int cur = 0, tot = 0;
@@ -2333,7 +2369,8 @@ typedef struct {
     Atom      wm_delete;
     Atom      xdnd_aware, xdnd_enter, xdnd_position, xdnd_status, xdnd_drop, xdnd_selection, xdnd_finished, atom_uri_list, atom_action_copy;
     Window    xdnd_src;
-    UiButton  btns[8];
+    UiButton  btns[9];
+    int       can_upgrade, confirm_upgrade;
     int       nbtns;
     int       hover_id;
     int       down_id;
@@ -2375,6 +2412,9 @@ static void xgui_layout_buttons(XGui *g) {
         add_button(g, BTN_DATA, (UiRect){44, 246, 250, 40}, "Open data folder", 0, 1);
         return;
     }
+    if (g->can_upgrade && idle && !g->menu_pid)
+        add_button(g, BTN_RELOADED, (UiRect){345, 29, 210, 34},
+                   g->confirm_upgrade ? "Confirm upgrade" : "Upgrade to Halo Reloaded", 0, 1);
     if (g->show_menu_action)
         add_button(g, BTN_MENU, ui_menu, g->menu_installed ? "Remove from Applications Menu"
                                                           : "Install to Applications Menu", 0, idle && !g->menu_pid);
@@ -2456,6 +2496,7 @@ static void xgui_render(XGui *g) {
     }
     format_version_pill(g->version, sizeof(g->version), g->can_switch_version);
     int vw = text_width_px(s, g->version, 13);
+    if (g->can_upgrade && vw > 175) vw = 175;
     if (vw > 460) vw = 460;
     if (g->can_switch_version && !g_ui.error_only_mode) {
         int pw = vw + 32;
@@ -2746,6 +2787,48 @@ static void start_prewarm(void) {
         g_ui.done_flag = 1;
 }
 
+// A standalone AppImage or extracted AppRun can offer the unified launcher.
+// Managed copies and maintenance launched with --no-update stay on their own path.
+static int reloaded_available(void) {
+    const char *managed = getenv("RECOMPLAUNCHER"), *data = getenv("RECOMPLAUNCHER_DATA");
+    char entry[PATH_CAP];
+    return !g_cfg.is_flatpak && !g_cfg.no_upgrade && !(managed && !strcmp(managed, "1")) &&
+           !(data && *data) && g_cfg.local_version[0] == 'v' &&
+           join_path(entry, sizeof(entry), g_cfg.bin_dir, "../../AppRun") && access(entry, X_OK) == 0;
+}
+
+static void *upgrade_reloaded_proc(void *unused) {
+    (void)unused;
+    char entry[PATH_CAP], error[256] = "";
+    int rc = 1;
+    if (join_path(entry, sizeof(entry), g_cfg.bin_dir, "../../AppRun")) {
+        const char *args[] = { entry, "--upgrade-reloaded", g_cfg.data_dir, g_cfg.profiles_dir, NULL };
+        rc = run_tool_with_progress(args, NULL, 0, 100, "Upgrading to Halo Reloaded", error, sizeof(error));
+    }
+    if (rc == -2) ui_set_status(0, 0, "Upgrade cancelled", "Your standalone installation is unchanged.");
+    else if (rc != 0) ui_set_status(0, 1, "Upgrade unavailable",
+        "Close Halo Reloaded, check your connection and try again. Your standalone game is still available.");
+    pthread_mutex_lock(&g_ui.lock);
+    g_ui.done_ok = rc == 0;
+    g_ui.done_flag = 1;
+    pthread_mutex_unlock(&g_ui.lock);
+    ui_wake();
+    return NULL;
+}
+
+static void start_reloaded_upgrade(void) {
+    if (g_ui.busy) return;
+    g_ui.upgrade_reloaded = g_ui.busy = 1;
+    g_ui.cancel_requested = g_ui.publishing = g_ui.done_flag = 0;
+    ui_set_status(0, 0, "Upgrading to Halo Reloaded", "Checking for an installed launcher...");
+    if (pthread_create(&g_ui.worker, NULL, upgrade_reloaded_proc, NULL) == 0) {
+        g_ui.worker_started = 1;
+    } else {
+        g_ui.upgrade_reloaded = g_ui.busy = 0;
+        ui_set_status(0, 1, "Could not start the upgrade", "Please try again.");
+    }
+}
+
 static void start_setup_worker(void) {
     pthread_mutex_lock(&g_ui.lock);
     if (g_ui.busy) { pthread_mutex_unlock(&g_ui.lock); return; }
@@ -2825,6 +2908,7 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
     XGui g;
     memset(&g, 0, sizeof(g));
     g.dpy = dpy;
+    g.can_upgrade = !error_only && reloaded_available();
     g.show_menu_action = !error_only && !managed_install() && file_exists(getenv("APPIMAGE"));
     g.menu_installed = g.show_menu_action && menu_installed();
     g.menu_error_fd = -1;
@@ -3005,6 +3089,12 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
                 g_ui.worker_started = 0;
             }
             g_ui.busy = 0;
+            if (g_ui.upgrade_reloaded) {
+                g_ui.upgrade_reloaded = g_ui.publishing = 0;
+                if (ok) { g_ui.launch_after_ui = 0; break; }
+                xgui_render(&g);
+                continue;
+            }
             if (ver_relaunch) {
                 running = 0;
                 break;
@@ -3391,7 +3481,18 @@ static int run_setup_gui(int auto_start, int error_only, const char *err_title, 
                     g.down_id = BTN_NONE;
                     need_draw = 1;
                     if (g_ui.prewarming && clicked != BTN_CANCEL) break;
-                    if (clicked == BTN_PLAY) {
+                    if (clicked != BTN_RELOADED) g.confirm_upgrade = 0;
+                    if (clicked == BTN_RELOADED && !g_ui.busy) {
+                        if (!g.confirm_upgrade) {
+                            g.confirm_upgrade = 1;
+                            ui_set_status(0, 0, "Install or open Halo Reloaded?",
+                                "Link Halo 3 and ODST in place and keep your profiles, settings and saves. "
+                                "Launcher updates are automatic and can be switched off.");
+                        } else {
+                            g.confirm_upgrade = 0;
+                            start_reloaded_upgrade();
+                        }
+                    } else if (clicked == BTN_PLAY) {
                         if (commit_selected_profile(g.profile_err, sizeof(g.profile_err))) {
                             g.profile_err[0] = 0;
                             start_prewarm();
@@ -3576,7 +3677,7 @@ cleanup:
 
 static void show_fatal_error(const char *title, const char *msg) {
     fprintf(stderr, "%s\n%s\n", title, msg);
-    if (!prepare_only && !direct_play && !g_cfg.headless && getenv("DISPLAY") && getenv("DISPLAY")[0]) {
+    if (!prepare_only && (!direct_play || reloaded_play) && !g_cfg.headless && getenv("DISPLAY") && getenv("DISPLAY")[0]) {
         run_setup_gui(0, 1, title, msg);
     }
 }
@@ -3872,6 +3973,7 @@ static int parse_args(int argc, char **argv) {
         } else if (strcmp(a, "--original-shaders") == 0) { g_cfg.original_shaders = 1; g_cfg.original_shaders_from_cli = 1;
         } else if (strcmp(a, "--rebuild-shaders") == 0) { g_cfg.original_shaders = 1; g_cfg.original_shaders_from_cli = 1; g_cfg.rebuild_shaders = 1;
         } else if (strcmp(a, "--update") == 0 || strcmp(a, "--no-update") == 0) {
+            if (strcmp(a, "--no-update") == 0) g_cfg.no_upgrade = 1;
             // Handled by AppRun when running as an AppImage; ignored in Flatpak
         } else if ((strcmp(a, "-j") == 0 || strcmp(a, "--jobs") == 0) && v) {
             int j = atoi(v);
@@ -3957,7 +4059,7 @@ static int launch_game(void) {
         pthread_mutex_lock(&g_ui.lock);
         while (!g_ui.done_flag && !g_ui.stage_text[0])
             pthread_cond_wait(&prewarm_notice, &g_ui.lock);
-        int show_progress = !g_ui.done_flag && !g_cfg.headless && getenv("DISPLAY");
+        int show_progress = !direct_play && !g_ui.done_flag && !g_cfg.headless && getenv("DISPLAY");
         pthread_mutex_unlock(&g_ui.lock);
         if (show_progress) run_setup_gui(0, 0, NULL, NULL);
         if (g_ui.worker_started) {
@@ -4044,15 +4146,26 @@ static int launch_game(void) {
     return code;
 }
 
+#define RELOADED_ODST
+#include "launcher_reloaded.h"
+
 int main(int argc, char **argv) {
     g_orig_argc = argc;
     g_orig_argv = argv;
     // Easy Setup passes the mode first. Initialization errors must be windowless too.
     prepare_only = argc > 1 && strcmp(argv[1], "--prepare") == 0;
-    direct_play = argc > 1 && strcmp(argv[1], "--play") == 0;
+    if (argc == 2 && !strcmp(argv[1], "--reloaded-match"))
+        return reloaded_default_play() == 0 ? 1 : 0;
+    int reloaded = argc == 1 ? reloaded_default_play() : 0;
+    reloaded_play = reloaded > 0;
+    direct_play = reloaded_play || (argc > 1 && strcmp(argv[1], "--play") == 0);
     if (!init_defaults()) {
         show_fatal_error("Halo 3: ODST - Path Error", "An ODST environment path is too long.");
         return 1;
+    }
+    if (reloaded < 0) {
+        show_fatal_error("Halo Reloaded", "Open Halo Reloaded to select a profile and finish setting up Halo 3: ODST.");
+        return 78;
     }
     int pr = parse_args(argc, argv);
     if (pr == 100) return 0;
@@ -4097,6 +4210,10 @@ int main(int argc, char **argv) {
         char reason[256];
         if (!prepared_version_current()) snprintf(reason, sizeof(reason), "Run Easy Setup to prepare Halo 3: ODST.");
         else if (check_setup_ready(reason, sizeof(reason))) return launch_game();
+        if (reloaded_play) {
+            show_fatal_error("Halo Reloaded", "Open Halo Reloaded to finish setup or repair Halo 3: ODST.");
+            return 78;
+        }
         fprintf(stderr, "halo3-odst: %s\n", reason);
         return 78;
     }
