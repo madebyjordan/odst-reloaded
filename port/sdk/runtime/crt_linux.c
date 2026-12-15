@@ -218,7 +218,7 @@ char *PORT_MS_ABI _ctime64(const long long *when)
     return ctime_r(&seconds, port_ctime_text);
 }
 
-// Only game/SDK objects go through ms_libc_linux64.map. Keep the native names
+// Only game/SDK objects go through ms_libc_linux64.symbols. Keep the native names
 // free for statically linked SDL3, which passes 32-bit wchar_t strings via SysV.
 // Use asm labels to avoid clang's builtins and preserve the original i686 names.
 #ifdef __x86_64__

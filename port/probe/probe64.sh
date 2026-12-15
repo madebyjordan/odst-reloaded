@@ -7,7 +7,7 @@ psrc=$repo/port/probe
 build=${PROBE64_BUILD:-$repo/build-pc/lin64}
 probe=${PROBE64_OUT:-$repo/tmp/probe64}
 out=$probe/stage1
-ms_map=$repo/port/sdk/runtime/ms_libc_linux64.map
+ms_map=$repo/port/sdk/runtime/ms_libc_linux64.symbols
 jobs=${PROBE64_JOBS:-8}
 mkdir -p "$out" "$probe/obj" "$probe/elf"
 cd "$build"

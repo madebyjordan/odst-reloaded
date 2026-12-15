@@ -38,7 +38,7 @@ linux)
   # Under ThinLTO, MS-ABI bitcode runs through llvm-lto2 first (lto-ms-elf.sh), while host SysV bitcode links
   # via lld ThinLTO at the final link.
   ms_map=
-  [ "$arch" = x86_64 ] && ms_map=$port/sdk/runtime/ms_libc_linux64.map
+  [ "$arch" = x86_64 ] && ms_map=$port/sdk/runtime/ms_libc_linux64.symbols
   if [ "$has_bitcode" = 1 ]; then
     grep -E '/CMakeFiles/(halo3_game|halo3_sdk)\.dir/' "$out/objects.txt" > "$out/ms-objects.txt" || true
     grep -vE '/CMakeFiles/(halo3_game|halo3_sdk)\.dir/' "$out/objects.txt" > "$out/host-objects.txt" || true

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # port/build/lto-ms-elf.sh: run ThinLTO across MS-ABI (x86_64-pc-windows-msvc-elf) LLVM bitcode objects,
-# producing native ELF64 objects renamed via elf-names.sh (`@` -> `!` and optional ms_libc_linux64.map).
+# producing native ELF64 objects renamed via elf-names.sh (`@` -> `!` and optional ms_libc_linux64.symbols).
 #
 # Separate from the final ld.lld link because:
 #   1) ld.lld parses `@@` in MS-mangled names as ELF symbol versions even on bitcode, collapsing overloads.
