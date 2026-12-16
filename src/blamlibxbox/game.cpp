@@ -4,6 +4,7 @@
 // @address 0x94e3b0 g_saved_film_timer_globals
 #if !defined(_XBOX) || defined(__clang__)
 #include "networking/simulation_survival_state.h"
+#include "networking/simulation_netstats.h"
 #endif
 #include "cache/restricted_memory.h"
 #include "cache/cache_files_windows.h"
@@ -2612,7 +2613,13 @@ void game_tick()
             players_update_before_game(&update);
             refresh_listener(false);
             game_tick_pulse_random_seed_deterministic(&update);
+#if !defined(_XBOX) || defined(__clang__)
+            simulation_netstats_phase(_net_ai);
+#endif
             ai_update();
+#if !defined(_XBOX) || defined(__clang__)
+            simulation_netstats_phase(_net_ticks);
+#endif
             recorded_animations_update();
             game_engine_update();
             game_results_update();
@@ -2627,6 +2634,9 @@ void game_tick()
             *g_screenshot_hue_saturation = g_render_postprocess_color_tweaking;
             game_pvs_update();
             game_time_update_water_ripples();
+#if !defined(_XBOX) || defined(__clang__)
+            simulation_netstats_phase(_net_objects);
+#endif
             object_activation_regions_update();
             objects_update();
             objects_flush_tracked_accelerations();
@@ -2636,6 +2646,9 @@ void game_tick()
             objects_move();
             objects_post_update();
             havok_entity_post_update();
+#if !defined(_XBOX) || defined(__clang__)
+            simulation_netstats_phase(_net_ticks);
+#endif
             breakable_surfaces_update();
             effects_update();
             lights_update();

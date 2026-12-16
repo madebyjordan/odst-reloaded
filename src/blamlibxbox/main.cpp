@@ -13,6 +13,7 @@
 // @address 0x11df878 g_object_message_queue
 #include "simulation/simulation_watcher_types.h"
 #include "game/firefight_bots_hooks.h"
+#include "networking/simulation_netstats.h"
 // @address 0x73e318 g_widget_types
 // @address 0x8c29c0 g_saved_film_playback
 // @address 0x1142940 g_window_manager
@@ -2788,6 +2789,9 @@ static __forceinline void closed_caption_update()
 // @address 0x1a8ed8 ?main_loop_body@@YAXXZ
 void main_loop_body()
 {
+#if !defined(_XBOX) || defined(__clang__)
+    simulation_netstats_input_poll();
+#endif
     input_update();
     input_abstraction_update();
     global_preferences_update();
@@ -2807,8 +2811,14 @@ void main_loop_body()
         if (g_global_preferences_close_state.task != -1)
             g_global_preferences_close_state.requested = false;
     }
+#if !defined(_XBOX) || defined(__clang__)
+    simulation_netstats_phase(_net_resources);
+#endif
     cache_files_windows_idle();
     cache_files_windows_process_loading_requests();
+#if !defined(_XBOX) || defined(__clang__)
+    simulation_netstats_phase(_net_other);
+#endif
     long listener_index = 0;
     // match: 0x1a8ed8: signed address comparison keeps cmpw at the listener loop back edge.
     for (s_game_state_proc_entry *entry = g_game_state_procs.entries;
@@ -2816,7 +2826,13 @@ void main_loop_body()
         if ((1 << (listener_index & 31)) & g_game_state_procs.active[listener_index >> 5])
             entry->handler->update(entry->buffer);
     main_loop_process_global_state_changes();
+#if !defined(_XBOX) || defined(__clang__)
+    simulation_netstats_phase(_net_resources);
+#endif
     tag_resource_update(g_geometry_globals.manager);
+#if !defined(_XBOX) || defined(__clang__)
+    simulation_netstats_phase(_net_other);
+#endif
     if (!shell_application_is_paused())
     {
         float seconds_elapsed = 0.0f;
@@ -2840,6 +2856,9 @@ void main_loop_body()
             saved_film_update_playback_download(g_saved_film_playback);
         main_update_profile_messages(g_controller_signin_cache);
         saved_film_update();
+#if !defined(_XBOX) || defined(__clang__)
+        simulation_netstats_phase(_net_receive);
+#endif
         network_receive();
         network_update();
         simulation_update();
@@ -2860,8 +2879,17 @@ void main_loop_body()
             g_main_gamestate_timing_data->flags.set(0,
                 g_main_gamestate_timing_data->last_sample != 0);
             player_control_update(world_seconds_elapsed, game_seconds_elapsed);
+#if !defined(_XBOX) || defined(__clang__)
+            simulation_netstats_phase(_net_ticks);
+#endif
             game_update_ticks(game_ticks_elapsed, &game_seconds_elapsed);
+#if !defined(_XBOX) || defined(__clang__)
+            simulation_netstats_phase(_net_send);
+#endif
             network_send();
+#if !defined(_XBOX) || defined(__clang__)
+            simulation_netstats_phase(_net_other);
+#endif
             main_update_effects_and_sound(game_seconds_elapsed);
             director_update(world_seconds_elapsed);
             observer_update(world_seconds_elapsed);
@@ -2984,6 +3012,7 @@ void main_loop()
         // main_time_update, and input_abstraction never split across a switch.
         const bool wall_clock = port_d3d_latch_wall_clock();
         const bool pace_publication = wall_clock && main_render_thread_enabled() && !disable_main_loop_throttle;
+        simulation_netstats_phase(_net_render_wait);
         if (pace_publication)
             rasterizer_main_wait_for_render_completion(16);
         if (!disable_main_loop_throttle && frame == last_frame && !wall_clock) {
@@ -2995,6 +3024,9 @@ void main_loop()
                 WaitForSingleObjectEx(event, 0xFFFFFFFF, 0);
             }
         }
+#if !defined(_XBOX) || defined(__clang__)
+        simulation_netstats_phase(_net_other);
+#endif
         last_frame = main_loop_rasterizer_frame();
         main_globals.last_idle_tick = GetTickCount();
         bool single_threaded = false;
@@ -3007,13 +3039,25 @@ void main_loop()
             main_thread_process_pending_messages();
 #if !defined(_XBOX) || defined(__clang__)
             if (!pace_publication)
-#endif
+            {
+                simulation_netstats_phase(_net_publish);
                 publish_waiting_gamestate();
+                simulation_netstats_phase(_net_other);
+            }
+#else
+                publish_waiting_gamestate();
+#endif
             main_loop_body();
 #if !defined(_XBOX) || defined(__clang__)
             if (!pace_publication || !rasterizer_main_render_busy())
-#endif
+            {
+                simulation_netstats_phase(_net_publish);
                 publish_waiting_gamestate();
+                simulation_netstats_phase(_net_other);
+            }
+#else
+                publish_waiting_gamestate();
+#endif
         }
         bool render_thread_requested = main_loop_render_thread_requested();
         if (render_thread_requested != single_threaded) {

@@ -4,7 +4,7 @@
 #include <string.h>
 #include "networking/simulation_netstats.h"
 #include "networking/network_trace.h"
-#include "networking/network_time_access.h"
+#include "cseries/crt_xdk.h"
 #include "networking/delivery/network_observer_globals.h"
 #include "networking/session/network_session_parameter_observer.h"
 #include "networking/session/network_session.h"
@@ -18,6 +18,7 @@
 #include "game/game_globals_storage.h"
 #include "game/game_options.h"
 #include "game/game_time_access.h"
+#include "game/game_time.h"
 #include "game/game_engine_survival.h"
 #include "game/odst_tls_globals.h"
 #include "memory/tls_globals.h"
@@ -33,7 +34,8 @@ enum
 {
     k_report_msec = 10000,     // a report every 10 seconds
     k_sample_msec = 500,       // connections are looked at twice a second
-    k_hitch_msec = 100,        // a frame this long is a hitch
+    k_hitch_msec = s_netstats_tick_gap::threshold_ms,
+    k_hitch_lines = 6,         // cap detail during sustained stalls, still count every hitch
     k_snap_lines = 6,          // snaps written one by one in a report period; the rest are counted
     k_peer_count = 16,
 };
@@ -59,6 +61,8 @@ struct s_period
     long hitches;
     long frame_worst_msec;
     long stalled_msec;     // lockstep: frozen waiting for another machine
+    long gaps;
+    long input_peak;
     s_corrections corrections;
 };
 
@@ -81,6 +85,8 @@ struct s_peer
     // the whole game
     long ping_total, ping_samples, game_ping_worst;
     float loss_total, game_loss_worst;
+    float loss_last;
+    long jitter_last, game_jitter_worst, high_loss_samples;
 };
 
 struct s_game
@@ -95,6 +101,15 @@ struct s_game
     unsigned long last_frame_msec;
     unsigned long last_sample_msec;
     long snap_lines;
+    s_netstats_frame_time timing;
+    s_netstats_tick_gap gap;
+    bool input_pending;
+    unsigned long input_start, input_total, input_samples;
+    long input_peak;
+    long hitch_msec, stalled_hitches, severe_hitches;
+    long worst_hitch_msec;
+    char worst_hitch[400];
+    float tick_length;
     long wave;
     long lives;
     s_period period;
@@ -145,7 +160,7 @@ void add_corrections(s_corrections *to, const s_corrections *from)
 // "m:ss" of game time since the game started.
 void clock_text(char *text, long size)
 {
-    long seconds = (long)((g_netstats.last_ticks - g_netstats.start_ticks) * game_time_globals->tick_length);
+    long seconds = (long)((g_netstats.last_ticks - g_netstats.start_ticks) * g_netstats.tick_length);
     if (seconds < 0)
         seconds = 0;
     csnzprintf(text, size, "%ld:%02ld", seconds / 60, seconds % 60);
@@ -221,6 +236,10 @@ void sample_peers(const c_simulation_world *world)
             peer->out_bytes = channel->acknowledged_statistics.total_values();
         }
         peer->ping_last = ping;
+        peer->loss_last = loss;
+        peer->jitter_last = channel->latency_deviation;
+        if (peer->jitter_last > peer->game_jitter_worst) peer->game_jitter_worst = peer->jitter_last;
+        if (loss >= 5.0f) peer->high_loss_samples++;
         peer->loss_sum += loss;
         peer->loss_samples++;
         if (ping > peer->ping_worst) peer->ping_worst = ping;
@@ -247,6 +266,8 @@ void netstats_start(const c_simulation_world *world, unsigned long now)
     g_netstats.firefight = options.survival_mode_enabled;
     g_netstats.start_msec = now;
     g_netstats.start_ticks = game_time_get();
+    g_netstats.tick_length = game_time_globals->tick_length;
+    g_netstats.timing.reset(now);
     g_netstats.last_ticks = g_netstats.start_ticks;
     g_netstats.last_frame_msec = now;
     g_netstats.last_sample_msec = now;
@@ -277,12 +298,22 @@ void netstats_start(const c_simulation_world *world, unsigned long now)
     port_net_note(text);
 }
 
+void accumulate_period()
+{
+    const s_period &period = g_netstats.period;
+    add_corrections(&g_netstats.total, &period.corrections);
+    g_netstats.frames += period.frames;
+    g_netstats.hitches += period.hitches;
+    g_netstats.stalled_msec += period.stalled_msec;
+    if (period.frame_worst_msec > g_netstats.frame_worst_msec) g_netstats.frame_worst_msec = period.frame_worst_msec;
+}
+
 void report(unsigned long now)
 {
     s_period &period = g_netstats.period;
     long elapsed_msec = (long)(now - period.start_msec);
     long ticks = g_netstats.last_ticks - period.start_ticks;
-    long expected = (long)(elapsed_msec * 0.001f / game_time_globals->tick_length + 0.5f);
+    long expected = (long)(elapsed_msec * 0.001f / g_netstats.tick_length + 0.5f);
     long speed = expected > 0 ? ticks * 100 / expected : 100;
     if (speed > 100) speed = 100;  // a client catching up after a stall runs ahead for a moment
     if (speed < g_netstats.worst_speed) g_netstats.worst_speed = speed;
@@ -294,8 +325,14 @@ void report(unsigned long now)
         period.hitches, period.hitches == 1 ? "" : "es");
     if (period.stalled_msec)
         csnzappendf(text, sizeof(text), ", stalled %ld ms", period.stalled_msec);
-    if (g_netstats.firefight && g_survival_mode_globals)
-        csnzappendf(text, sizeof(text), ", wave %ld lives %ld", g_survival_mode_globals->waves_started, g_survival_mode_globals->lives);
+    if (period.gaps)
+        csnzappendf(text, sizeof(text), ", tick gaps %ld", period.gaps);
+    if (period.input_peak)
+        csnzappendf(text, sizeof(text), ", local input poll-to-submit peak %ld ms", period.input_peak);
+    if (g_netstats.firefight)
+        csnzappendf(text, sizeof(text), ", wave %ld lives %ld", g_netstats.wave, g_netstats.lives);
+    if (period.hitches > k_hitch_lines)
+        csnzappendf(text, sizeof(text), ", %ld hitch details suppressed", period.hitches - k_hitch_lines);
     const s_corrections &c = period.corrections;
     if (g_netstats.predicted) {
         if (g_netstats.authority) {
@@ -307,6 +344,7 @@ void report(unsigned long now)
             if (c.snaps) csnzappendf(text, sizeof(text), " (worst %.1f m)", c.snap_worst);
             csnzappendf(text, sizeof(text), ", others popped %ld", c.pops);
             if (c.pops) csnzappendf(text, sizeof(text), " (worst %.1f m)", c.pop_worst);
+            csnzappendf(text, sizeof(text), ", velocity corrections %ld", c.nudges);
         }
     }
     port_net_note(text);
@@ -352,11 +390,7 @@ void report(unsigned long now)
         peer.saturated = false;
     }
 
-    add_corrections(&g_netstats.total, &period.corrections);
-    g_netstats.frames += period.frames;
-    g_netstats.hitches += period.hitches;
-    g_netstats.stalled_msec += period.stalled_msec;
-    if (period.frame_worst_msec > g_netstats.frame_worst_msec) g_netstats.frame_worst_msec = period.frame_worst_msec;
+    accumulate_period();
     g_netstats.reports++;
     memset(&period, 0, sizeof(period));
     period.start_msec = now;
@@ -368,27 +402,42 @@ void netstats_end(const char *why)
 {
     if (!g_netstats.active)
         return;
-    unsigned long now = network_time_get();
-    if ((long)(now - g_netstats.period.start_msec) >= 1000)
-        report(now);
+    // Include the partial interval's counters, never rate teardown time as a ten-second gameplay window.
+    accumulate_period();
     char clock[16];
     clock_text(clock, sizeof(clock));
     const s_corrections &t = g_netstats.total;
     char text[480];
-    csnzprintf(text, sizeof(text), "net end (%s) after %s: %s %s; slowest 10 s at %ld%% speed, %ld hitches, worst frame %ld ms",
+    csnzprintf(text, sizeof(text), "net end (%s) after %s: %s %s; %ld frames, %ld hitches, worst frame %ld ms",
         why, clock, g_netstats.predicted ? "predicted" : "lockstep", g_netstats.authority ? "host" : "client",
-        g_netstats.worst_speed, g_netstats.hitches, g_netstats.frame_worst_msec);
+        g_netstats.frames, g_netstats.hitches, g_netstats.frame_worst_msec);
+    if (g_netstats.reports)
+        csnzappendf(text, sizeof(text), ", slowest 10 s at %ld%% speed", g_netstats.worst_speed);
+    if (g_netstats.hitches)
+        csnzappendf(text, sizeof(text), ", %ld ms in hitches (%ld >=250 ms, %ld with lockstep stall)",
+            g_netstats.hitch_msec, g_netstats.severe_hitches, g_netstats.stalled_hitches);
     if (g_netstats.stalled_msec)
         csnzappendf(text, sizeof(text), ", stalled %ld ms in all", g_netstats.stalled_msec);
+    if (g_netstats.gap.count)
+        csnzappendf(text, sizeof(text), ", tick gaps %ld (longest %ld ms)", g_netstats.gap.count, g_netstats.gap.longest);
     if (g_netstats.predicted) {
         if (g_netstats.authority)
             csnzappendf(text, sizeof(text), "; players' moves rejected %ld (worst %.1f m), taken with a jump %ld", t.rejected,
                 t.rejected_worst, t.jumps);
         else
-            csnzappendf(text, sizeof(text), "; own snaps %ld (worst %.1f m), others popped %ld (worst %.1f m)", t.snaps,
-                t.snap_worst, t.pops, t.pop_worst);
+            csnzappendf(text, sizeof(text), "; own snaps %ld (worst %.1f m), others popped %ld (worst %.1f m), velocity corrections %ld",
+                t.snaps, t.snap_worst, t.pops, t.pop_worst, t.nudges);
     }
     port_net_note(text);
+    if (g_netstats.input_samples) {
+        csnzprintf(text, sizeof(text), "net end: local input poll-to-submit average %.1f ms, peak %ld ms (%lu samples)",
+            (float)g_netstats.input_total / g_netstats.input_samples, g_netstats.input_peak, g_netstats.input_samples);
+        port_net_note(text);
+    }
+    if (g_netstats.worst_hitch_msec) {
+        csnzprintf(text, sizeof(text), "net end: worst hitch %s", g_netstats.worst_hitch);
+        port_net_note(text);
+    }
     for (long i = 0; i < k_peer_count; ++i) {
         const s_peer &peer = g_netstats.peers[i];
         if (!peer.used || !peer.ping_samples)
@@ -396,12 +445,76 @@ void netstats_end(const char *why)
         csnzprintf(text, sizeof(text), "net end:   %s: ping average %ld ms (worst %ld), loss average %.1f%% (worst %.1f%%)", peer.name,
             peer.ping_total / peer.ping_samples, peer.game_ping_worst, peer.loss_total / (float)peer.ping_samples,
             peer.game_loss_worst);
+        csnzappendf(text, sizeof(text), ", worst jitter %ld ms, loss >=5%% in %ld/%ld samples",
+            peer.game_jitter_worst, peer.high_loss_samples, peer.ping_samples);
         port_net_note(text);
     }
     g_netstats.active = false;
 }
 
+void record_hitch(long elapsed, long ticks, bool stalled, unsigned long now)
+{
+    ++g_netstats.period.hitches;
+    g_netstats.hitch_msec += elapsed;
+    if (elapsed >= 250) ++g_netstats.severe_hitches;
+    if (stalled) ++g_netstats.stalled_hitches;
+    const bool detail = g_netstats.period.hitches <= k_hitch_lines;
+    if (!detail && elapsed <= g_netstats.worst_hitch_msec)
+        return;
+
+    char clock[16], text[400];
+    clock_text(clock, sizeof(clock));
+    const unsigned long *ms = g_netstats.timing.ms;
+    csnzprintf(text, sizeof(text), "%s %s %ld ms, ticks +%ld, stall=%d, ms: ticks-other=%lu AI=%lu objects/physics=%lu "
+        "send=%lu publish=%lu render-wait=%lu resources=%lu receive/update=%lu other=%lu",
+        clock, g_netstats.authority ? "host" : "client", elapsed, ticks, (int)stalled,
+        ms[_net_ticks], ms[_net_ai], ms[_net_objects], ms[_net_send], ms[_net_publish], ms[_net_render_wait],
+        ms[_net_resources], ms[_net_receive], ms[_net_other]);
+    if (g_netstats.firefight)
+        csnzappendf(text, sizeof(text), ", wave %ld lives %ld", g_netstats.wave, g_netstats.lives);
+    if (elapsed > g_netstats.worst_hitch_msec) {
+        g_netstats.worst_hitch_msec = elapsed;
+        csnzprintf(g_netstats.worst_hitch, sizeof(g_netstats.worst_hitch), "%s", text);
+    }
+    if (!detail) return;
+    char line[448];
+    csnzprintf(line, sizeof(line), "net hitch %s", text);
+    port_net_note(line);
+    for (long i = 0; i < k_peer_count; ++i) {
+        const s_peer &peer = g_netstats.peers[i];
+        if (!peer.used || !peer.seen) continue;
+        csnzprintf(line, sizeof(line), "net hitch peer %s %s: sample %lu ms ago, ping %ld ms, jitter %ld ms, loss %.1f%%",
+            clock, peer.name, now - g_netstats.last_sample_msec, peer.ping_last, peer.jitter_last, peer.loss_last);
+        port_net_note(line);
+    }
+}
+
 } // namespace
+
+void simulation_netstats_phase(e_netstats_phase next)
+{
+    if (g_netstats.active)
+        g_netstats.timing.mark(next, GetTickCount());
+}
+
+void simulation_netstats_input_poll()
+{
+    if (g_netstats.active) {
+        g_netstats.input_start = GetTickCount();
+        g_netstats.input_pending = true;
+    }
+}
+
+void simulation_netstats_input_submit()
+{
+    if (!g_netstats.active || !g_netstats.input_pending) return;
+    g_netstats.input_pending = false;
+    const long elapsed = (long)(GetTickCount() - g_netstats.input_start);
+    g_netstats.input_total += elapsed;
+    ++g_netstats.input_samples;
+    if (elapsed > g_netstats.input_peak) g_netstats.input_peak = elapsed;
+    if (elapsed > g_netstats.period.input_peak) g_netstats.period.input_peak = elapsed;
+}
 
 void simulation_netstats_update()
 {
@@ -415,7 +528,12 @@ void simulation_netstats_update()
         }
         return;
     }
-    unsigned long now = network_time_get();
+    // Stop at the gameplay boundary even if the world stays active through the results screen.
+    if (tls_game_globals()->game_finished) {
+        netstats_end("finished");
+        return;
+    }
+    unsigned long now = GetTickCount();
     long ticks = game_time_get();
     if (g_netstats.active && (ticks < g_netstats.last_ticks || world->is_distributed() != g_netstats.predicted))
         netstats_end("restarted");
@@ -425,21 +543,15 @@ void simulation_netstats_update()
     }
 
     s_period &period = g_netstats.period;
+    g_netstats.timing.mark(_net_other, now);
     long frame_msec = (long)(now - g_netstats.last_frame_msec);
+    long tick_delta = ticks - g_netstats.last_ticks;
     g_netstats.last_frame_msec = now;
     g_netstats.last_ticks = ticks;
     period.frames++;
     if (frame_msec > period.frame_worst_msec) period.frame_worst_msec = frame_msec;
-    if (frame_msec >= k_hitch_msec) {
-        period.hitches++;
-        if (frame_msec >= 500) {
-            char clock[16], text[96];
-            clock_text(clock, sizeof(clock));
-            csnzprintf(text, sizeof(text), "net %s: a frame took %ld ms", clock, frame_msec);
-            port_net_note(text);
-        }
-    }
-    if (simulation_synchronous_is_stalled())
+    const bool stalled = !g_netstats.predicted && simulation_synchronous_is_stalled();
+    if (stalled)
         period.stalled_msec += frame_msec;
 
     // Firefight: each new wave, and each life lost or won, so the rest of the log can be placed in the game.
@@ -460,6 +572,21 @@ void simulation_netstats_update()
         g_netstats.last_sample_msec = now;
         sample_peers(world);
     }
+    if (frame_msec >= k_hitch_msec)
+        record_hitch(frame_msec, tick_delta, stalled, now);
+    if (g_netstats.gap.update(frame_msec, tick_delta, !world->m_time_running || game_time_is_paused()) &&
+        ++period.gaps <= k_hitch_lines) {
+        char clock[16], text[192];
+        clock_text(clock, sizeof(clock));
+        csnzprintf(text, sizeof(text), "net tick gap %s: %s, no progress for %ld ms, next update %ld",
+            clock, g_netstats.authority ? "host" : "client", g_netstats.gap.duration, world->next_update_number);
+        if (!g_netstats.predicted && !g_netstats.authority)
+            csnzappendf(text, sizeof(text), ", queued updates %d", world->update_queue_length);
+        if (!g_netstats.predicted && g_netstats.authority)
+            csnzappendf(text, sizeof(text), ", handoff state %ld, maximum updates %ld", world->m_handoff_state, world->m_maximum_updates);
+        port_net_note(text);
+    }
+    g_netstats.timing.reset(now);
     if ((long)(now - period.start_msec) >= k_report_msec)
         report(now);
 }

@@ -21,6 +21,8 @@
 #include "text/ascii_wchar_conversion.h"
 #include "text/unicode.h"
 #include "port_start_menu_settings.h"
+#include "runtime/port_config.h"
+#include "networking/firefight_netcode_setting.h"
 #include "input/kbm_bindings.h"
 extern const s_tag_block *port_get_screen_widget_groups(long name);
 
@@ -59,6 +61,8 @@ public:
         const char *text = column == k_label || column == _string_id_name ? row.text :
             column == k_value ? row.detail : column == k_hint ? row.hint : nullptr;
         if (!text) return false;
+        if (column == k_hint && row.id == PORT_ROW_SETTING && row.arg == PORT_SETTING_FIREFIGHT_PREDICTED && row.enabled)
+            if (const char *status = firefight_netcode_status_hint()) text = status;
         if (column == k_hint && notice && element == selected) text = notice;
         ascii_string_to_wchar_string(text, out->m_string, 1024, 0);
         return true;
