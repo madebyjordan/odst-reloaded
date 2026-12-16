@@ -222,6 +222,9 @@
 #include "game/game_time_access.h"
 #include "math/real_math_trigonometry.h"
 #include "game/game_simulation_predicates.h"
+#if !defined(_XBOX) || defined(__clang__)
+#include "simulation/simulation_gamestate_entities.h"
+#endif
 #include "memory/datum_index.h"
 #include "physics/collision_bsp_cache_types.h"
 #include "objects/object_recycling_storage.h"
@@ -4550,9 +4553,28 @@ void objects_purge_deleted_objects(void)
         objects_purge_deleted_object(iterator.get_index());
 }
 
+#if !defined(_XBOX) || defined(__clang__)
+// PC, predicted Firefight: lets go of a client's copy of one of the host's objects, so this machine can delete it. The
+// host's later updates to it then find no object.
+static void objects_release_predicted_object(long object_index)
+{
+    object_datum *object = (object_datum *)object_get_and_verify_type(object_index, ~0ul);
+    const long gamestate_index = object->gamestate_index;
+    if (simulation_gamestate_entity_get_object_index(gamestate_index) == object_index)
+        ((s_simulation_gamestate_entity_datum *)tls_simulation_gamestate_entity_data()->data)[gamestate_index & 0xffff].object_index = -1;
+    object_detach_gamestate_entity(object_index, gamestate_index);
+}
+#endif
+
 // @address 0x110a38 objects_purge_deleted_object
 extern "C" void objects_purge_deleted_object(long object_index)
 {
+#if !defined(_XBOX) || defined(__clang__)
+    // A client's copy of the host's object is the predicted object found below, with no parent to be detached from, and
+    // the loop would never end. Retail's predicted games never unload such objects' tags; a campaign map's zones do.
+    if (simulation_query_object_is_predicted(object_index))
+        objects_release_predicted_object(object_index);
+#endif
     long child_index = object_find_predicted_object(object_index);
     if (child_index != -1) {
         do {
@@ -7288,7 +7310,12 @@ void object_create_children(long object_index)
                 long child_definition_index = child->child_object.index;
                 if (child_definition_index != -1) {
                     bool create = true;
+#if !defined(_XBOX) || defined(__clang__)
+                    // Predicted Firefight too: the host sends a Phantom's turrets, and a client's own would be a second set.
+                    if ((game_globals->options.game_mode == 2 || game_globals->options.survival_mode_enabled)
+#else
                     if (game_globals->options.game_mode == 2
+#endif
                         && game_is_predicted()
                         && (long)simulation_entity_type_from_object_creation(child_definition_index, object_index, false) != -1)
                         create = false;
