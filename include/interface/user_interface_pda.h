@@ -125,6 +125,9 @@ void pda_play_arg_sound(long name);
 void pda_stop_arg_sound();
 void pda_clear_waypoint_events();
 bool pda_arg_sound_is_playing();
+#if defined(HALO3_64BIT)
+void players_queue_pda_zoom(long player_index, bool zoom_in);
+#endif
 
 class c_gui_model_widget;
 struct s_gui_model_widget_render_data;

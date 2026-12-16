@@ -276,12 +276,12 @@ static void disc(double cx, double cy, double r, COLORREF color) {
 // GDI fits TV Nord's letters to the pixel grid, which makes them heavy and uneven at the small sizes used here.
 // Its text is drawn four times as large and scaled down instead, which keeps the letters' real shapes.
 #define SMOOTH_SS 4
-static struct { HFONT small, big; } g_smooth[8];
+static struct { HFONT original, big; } g_smooth[8];
 
 // The large copy of a TV Nord font, or NULL for any other font. The window's fonts live as long as it does.
 static HFONT smooth_font(HFONT font) {
     for (int i = 0; i < 8; i++)
-        if (g_smooth[i].small == font) return g_smooth[i].big;
+        if (g_smooth[i].original == font) return g_smooth[i].big;
     LOGFONTW lf;
     HFONT big = NULL;
     if (font && GetObjectW(font, sizeof(lf), &lf) && wcscmp(lf.lfFaceName, L"Halo 3 TV Nord") == 0) {
@@ -291,8 +291,8 @@ static HFONT smooth_font(HFONT font) {
         big = CreateFontIndirectW(&lf);
     }
     for (int i = 0; i < 8; i++)
-        if (!g_smooth[i].small) {
-            g_smooth[i].small = font;
+        if (!g_smooth[i].original) {
+            g_smooth[i].original = font;
             g_smooth[i].big = big;
             break;
         }

@@ -45,6 +45,7 @@ public:
     {
         return larger(m_pad.get_down_frames(), m_keys ? m_keys->get_down_frames() : 0);
     }
+    unsigned char keyboard_down_frames() const { return m_keys ? m_keys->down_frames() : 0; }
     unsigned char down_frames() const { return larger(m_pad.down_frames(), m_keys ? m_keys->down_frames() : 0); }
     unsigned short get_down_msec() const
     {

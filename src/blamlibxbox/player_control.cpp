@@ -1432,6 +1432,12 @@ void player_control_get_controller_input(long input_user_index, e_controller_ind
                     18) &
                 1;
     }
+#if !defined(_XBOX) || defined(__clang__)
+    // Digital movement cannot ease below the stick threshold on the crouch press.
+    const bool keyboard_crouch = actions->get_button(_input_action_crouch).keyboard_down_frames() == 1;
+#else
+    const bool keyboard_crouch = false;
+#endif
     if (!crouch_input_suppressed)
     {
         if (weapon_prevents_crouching)
@@ -1441,7 +1447,7 @@ void player_control_get_controller_input(long input_user_index, e_controller_ind
         else if (!crouch_lock_enabled || airborne)
         {
             if (actions->get_button(_input_action_crouch).down_frames() == 1 &&
-                (airborne || input->throttle.y * input->throttle.y + input->throttle.x * input->throttle.x < 0.25f))
+                (airborne || keyboard_crouch || input->throttle.y * input->throttle.y + input->throttle.x * input->throttle.x < 0.25f))
                 state->crouch_locked = true;
             if (!actions->get_button(_input_action_crouch).down_frames())
                 state->crouch_locked = false;
@@ -1449,7 +1455,7 @@ void player_control_get_controller_input(long input_user_index, e_controller_ind
         else
         {
             if (actions->get_button(_input_action_crouch).down_frames() == 1 &&
-                (state->crouch_locked || input->throttle.y * input->throttle.y + input->throttle.x * input->throttle.x < 0.25f))
+                (state->crouch_locked || keyboard_crouch || input->throttle.y * input->throttle.y + input->throttle.x * input->throttle.x < 0.25f))
                 state->crouch_locked = !state->crouch_locked;
             if (!actions->get_button(_input_action_crouch).down_frames() && state->crouch_frames >= 15)
                 state->crouch_locked = false;

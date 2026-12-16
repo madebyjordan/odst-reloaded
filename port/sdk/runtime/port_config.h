@@ -54,6 +54,7 @@ enum port_setting {
     PORT_SETTING_SPLITSCREEN_SYMMETRIC_HUD, // [display] splitscreen_symmetric_hud ODST_SPLITSCREEN_SYMMETRIC_HUD (live)
     PORT_SETTING_FIELD_OF_VIEW, // [display] field_of_view  ODST_FOV            ODST's own .. +20 degrees      (live)
     PORT_SETTING_CROSSHAIR_POSITION, // [display] crosshair_position ODST_CROSSHAIR_POSITION lowered | centered   (live)
+    PORT_SETTING_AUDIO_CHANNELS, // [audio]  speakers       ODST_AUDIO_CHANNELS 2 (stereo) | 6 (5.1 surround)
     PORT_SETTING_AUDIO_BACKEND, // [audio]   backend        ODST_AUDIO_BACKEND  auto | null | pulse | alsa | pipe | wasapi | winmm
     PORT_SETTING_MIC_DEVICE,    // [audio]   microphone     ODST_MIC_DEVICE     off | default | <device id>      (live)
     PORT_SETTING_LAN,           // [network] lan            ODST_LAN            1 | 0
@@ -136,6 +137,7 @@ unsigned long port_config_revision(void);
 // The live settings as they are now.
 int port_config_window_mode(void);  // port_window_mode
 unsigned long port_config_fps_cap(void); // 0 uncapped, 30..1000
+PORT_MS_ABI unsigned int port_config_audio_channels(void); // 2 stereo or 6 surround
 int port_config_vsync(void);        // -1 auto (on at 30 FPS, off above), 0 off, 1 on
 PORT_MS_ABI int port_config_hd_text(void);     // 0 original fonts, 1 HD fonts
 PORT_MS_ABI float port_config_draw_distance(void); // 1 original, 2 high, 4 ultra

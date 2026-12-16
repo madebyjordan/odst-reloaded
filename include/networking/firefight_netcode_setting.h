@@ -7,10 +7,10 @@
 // simulation of Halo 3's multiplayer games: each machine moves its own player at once and the host's objects are
 // replicated to it.
 //
-// - Every machine of this build sets k_firefight_predicted_peer_status_bit in its peer properties (a status bit retail
-//   neither sets nor reads), network_session_interface.cpp.
+// - Firefight peers advertise support regardless of their own host preference. Keep this scoped to survival:
+//   matchmaking post-match uses the same bit for squad leadership (life_cycle_handler_post_match.cpp).
 // - A host with the setting on starts a Firefight game with the session's simulation protocol distributed when every
-//   peer has the bit, life_cycle_handler_start_game.cpp; each machine then takes the distributed simulation as retail
+//   remote peer has the bit, life_cycle_handler_start_game.cpp; each machine then takes the distributed simulation as retail
 //   does for a multiplayer game (life_cycle_handler_in_game.cpp). Any other game keeps the protocol it had.
 // - What a distributed campaign game needs that a multiplayer one does not: main_game.cpp / network_memory.cpp (the
 //   distributed world's memory), hs_runtime.cpp (scripts wait for the players), players.cpp (no multiplayer variant),

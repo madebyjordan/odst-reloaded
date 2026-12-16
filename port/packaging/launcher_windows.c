@@ -65,7 +65,7 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 enum { UPDATE_IDLE, UPDATE_STARTING, UPDATE_DOWNLOADING, UPDATE_INSTALLING };
 
 #include "../shaders/shader_pack.h"
-#include "../shaders/xenos_spirv_abi.h"
+#include "../shaders/managed_shader_abi.h"
 
 #define PATH_CAP 2048
 #define CMD_CAP 12288
@@ -99,6 +99,7 @@ typedef struct {
     int     data_scoped;
     int     reextract;
     int     rebuild_shaders;
+    int requested_abi;
     int     force_setup;
     int     headless;
     int     do_update; // 0 = auto, 1 = force, -1 = no
@@ -922,7 +923,8 @@ static int bundled_performance_pack(wchar_t *out, size_t cap) {
 }
 
 static int managed_pack_current(void) {
-    if (shader_pack_abi(g_cfg.shader_pack) != XE_ABI_VERSION) return 0;
+    int abi = shader_pack_abi(g_cfg.shader_pack);
+    if (abi != XE_ABI_VERSION && abi != XE_ABI_VERSION_BINDLESS) return 0;
     wchar_t pack_dir[PATH_CAP], sidecar[PATH_CAP], text[64];
     parent_dir(g_cfg.shader_pack, pack_dir, PATH_CAP);
     if (g_cfg.shader_abi[0]) {
@@ -1438,6 +1440,10 @@ static DWORD WINAPI setup_worker_proc(LPVOID param) {
     int compiled_original = 0;
     if (want_original && (need_pe || g_cfg.rebuild_shaders || !managed_pack_current())) {
         wchar_t pack_dir[PATH_CAP], maps[PATH_CAP], shaderpack[PATH_CAP], jobs[32], abi[8];
+        int target_abi = g_cfg.requested_abi;
+        if (!target_abi)
+            target_abi = shader_pack_abi(g_cfg.shader_pack) == XE_ABI_VERSION_BINDLESS ?
+                         XE_ABI_VERSION_BINDLESS : XE_ABI_VERSION;
         parent_dir(g_cfg.shader_pack, pack_dir, PATH_CAP);
         ensure_dir_recursive(pack_dir);
         SetupFile *output = &files[count++];
@@ -1445,7 +1451,7 @@ static DWORD WINAPI setup_worker_proc(LPVOID param) {
             !join_path(shaderpack, PATH_CAP, g_cfg.bin_dir, L"shaderpack.exe") ||
             !prepare_setup_file(output, pack_dir, L"odst_shaders.pack") ||
             !format_wide(jobs, 32, L"%d", g_cfg.jobs) ||
-            !format_wide(abi, 8, L"%d", XE_ABI_VERSION))
+            !format_wide(abi, 8, L"%d", target_abi))
             goto staging_failed;
         if (!format_wide(pack_manifest, PATH_CAP, L"%ls.tsv", output->tmp)) {
             pack_manifest[0] = 0;
@@ -1464,7 +1470,7 @@ static DWORD WINAPI setup_worker_proc(LPVOID param) {
         last_err[0] = 0;
         rc = run_tool_with_progress(argv, log_file, shader_start, 99, label, last_err, 512);
         if (setup_cancelled()) goto cancelled;
-        if (rc != 0 || shader_pack_abi(output->tmp) != XE_ABI_VERSION) {
+        if (rc != 0 || shader_pack_abi(output->tmp) != target_abi) {
             ui_set_status(0, 1, L"Shader Compilation Failed",
                           !g_ui.hwnd && rc != 0 && last_err[0] ? last_err :
                           L"Could not build the Original shader pack. See setup.log for details.");
@@ -1555,7 +1561,9 @@ static void set_graphics_environment(void) {
     // the release version, sent to Halo 3 Online so it can tell which build a player runs
     SetEnvironmentVariableW(L"ODST_RELEASE_VERSION",
         (g_cfg.local_version[0] && wcscmp(g_cfg.local_version, L"unknown") != 0) ? g_cfg.local_version : NULL);
-    if (g_cfg.custom_shader_pack) {
+    // ABI 6 lives at the same managed path as ABI 5 after a compatibility rebuild.
+    if (g_cfg.custom_shader_pack || ((g_cfg.original_shaders || !bundled_performance_pack(NULL, 0)) &&
+                                     shader_pack_abi(g_cfg.shader_pack) == XE_ABI_VERSION_BINDLESS)) {
         SetEnvironmentVariableW(L"ODST_SHADER_PACK", g_cfg.shader_pack);
     } else if (!g_cfg.original_shaders) {
         wchar_t perf[PATH_CAP];
@@ -1941,10 +1949,12 @@ static void maybe_auto_update(int window_will_open) {
 
 #include "launcher_windows_ui.h"
 
-static int launch_game(void) {
+static int launch_game_once(int managed_abi) {
     ensure_dir_recursive(g_cfg.data_dir);
 
     set_graphics_environment();
+    SetEnvironmentVariableW(L"ODST_MANAGED_SHADER_ABI", !managed_abi || g_cfg.requested_abi ? NULL :
+                            managed_abi == XE_ABI_VERSION_BINDLESS ? L"6" : L"5");
     wchar_t wprof[64] = {0};
     MultiByteToWideChar(CP_UTF8, 0, g_cfg.profile_name, -1, wprof, 63);
     SetEnvironmentVariableW(L"ODST_PROFILE_NAME", NULL);
@@ -2043,6 +2053,7 @@ static int launch_game(void) {
     if (log_file != INVALID_HANDLE_VALUE) CloseHandle(log_file);
 
     ULONGLONG elapsed = GetTickCount64() - t0;
+    if (odst_shader_retry((int)exit_code, managed_abi, g_cfg.requested_abi)) return (int)exit_code;
     if (!g_cfg.headless && exit_code != 0 && elapsed < 5000) {
         wchar_t msg[PATH_CAP + 256];
         format_wide(msg, PATH_CAP + 256,
@@ -2054,6 +2065,29 @@ static int launch_game(void) {
     }
     return (int)exit_code;
 }
+
+static int launch_game(void) {
+    int abi = g_cfg.custom_shader_pack || (!g_cfg.original_shaders && bundled_performance_pack(NULL, 0)) ?
+              0 : shader_pack_abi(g_cfg.shader_pack);
+    int code = launch_game_once(abi);
+    int target = odst_shader_retry(code, abi, g_cfg.requested_abi);
+    if (!target) return code;
+
+    // Reuse staged setup and retry exactly once. Keep custom packs and disc data intact.
+    g_cfg.requested_abi = target;
+    g_cfg.rebuild_shaders = 1;
+    g_cfg.jobs = 1;
+    g_cfg.iso_path[0] = 0;
+    g_ui.cancel_requested = 0;
+    fprintf(stderr, "ODST: preparing compatible shaders (ABI %d)...\n", target);
+    g_ui.hwnd = NULL;
+    if (setup_worker_proc(NULL)) {
+        if (!g_cfg.headless) launcher_error(g_ui.detail_text, g_ui.stage_text);
+        return 1;
+    }
+    return launch_game_once(target);
+}
+
 
 static int portable_folder(const wchar_t *folder) {
     static const wchar_t *const markers[] = { L"portable.txt", L"halo3_odst.ini" };

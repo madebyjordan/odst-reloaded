@@ -50,6 +50,7 @@ enum { k_section_display, k_section_audio, k_section_network, k_section_paths, k
 static const char *const k_sections[k_section_count] = { "display", "audio", "network", "paths", "input", "bindings" };
 static const char *const k_window_modes[] = { "windowed", "borderless", "fullscreen", 0 };
 static const char *const k_aspect_ratios[] = { "auto", "16:9", "16:10", "21:9", 0 };
+static const char *const k_audio_channels[] = { "2", "6", 0 };
 static const char *const k_vsync_modes[] = { "auto", "1", "0", 0 };
 static const char *const k_renderers[] = { "auto", "vulkan", 0 };
 static const char *const k_draw_distances[] = { "1", "2", "4", 0 };
@@ -109,6 +110,8 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
       " (ODST's own) to 20 wider; the weapon in hand widens with it" },
     { k_section_display, "crosshair_position", "ODST_CROSSHAIR_POSITION", k_kind_choice, 1, 0, 0,
       k_crosshair_positions, "lowered", "first-person crosshair position: lowered (ODST's own) or centered" },
+    { k_section_audio, "speakers", "ODST_AUDIO_CHANNELS", k_kind_choice, 0, 0, 0, k_audio_channels, "2",
+      "2: stereo; 6: 5.1 surround (front, center, subwoofer and rear speakers, as the Xbox 360 mixed it)" },
     { k_section_audio, "backend", "ODST_AUDIO_BACKEND", k_kind_text, 0, 0, 0, 0, "auto",
       "auto (the system's sound), null (no sound), pulse, alsa or pipe (Linux), wasapi or winmm (Windows)" },
     { k_section_audio, "microphone", "ODST_MIC_DEVICE", k_kind_text, 1, 0, 0, 0, "off",
@@ -1583,6 +1586,13 @@ unsigned long port_config_fps_cap(void)
     config_unlock();
     unsigned long n;
     return number_of(value, length_of(value), &n) && (n == 0 || (n >= 30 && n <= 1000)) ? n : 60;
+}
+
+PORT_MS_ABI unsigned int port_config_audio_channels(void)
+{
+    char value[PORT_CONFIG_VALUE];
+    port_config_value(PORT_SETTING_AUDIO_CHANNELS, value, sizeof(value));
+    return same(value, "6") ? 6u : 2u;
 }
 
 int port_config_vsync(void)

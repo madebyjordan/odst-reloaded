@@ -593,7 +593,12 @@ static void rasterizer_set_motion_blur_constants(const c_rasterizer_globals *glo
 
     // Retail 0x821b0424: the six-tap shader measures its velocity and radius in pixels.
     float diameter = 2.0f * scale;
-    real_vector4d pixel_blur = { diameter, diameter > 0.0f ? 448.0f * max_blur / diameter : 0.0f,
+#if !defined(_XBOX) || defined(__clang__)
+    const float pixel_limit = resolution.j > 640.0f ? 448.0f * (resolution.j / 640.0f) : 448.0f;
+#else
+    const float pixel_limit = 448.0f;
+#endif
+    real_vector4d pixel_blur = { diameter, diameter > 0.0f ? pixel_limit * max_blur / diameter : 0.0f,
         diameter / tap_count, diameter / 3.0f };
     c_rasterizer::set_pixel_shader_constant(158, 1, &pixel_blur);
 

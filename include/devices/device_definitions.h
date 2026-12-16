@@ -62,5 +62,13 @@ typedef char control_definition_off_offset[(offsetof(s_control_definition, off) 
 typedef char control_definition_deny_offset[(offsetof(s_control_definition, deny) == 0x1c8) ? 1 : -1];
 typedef char control_definition_size[(sizeof(s_control_definition) == 0x1d8) ? 1 : -1];
 
+struct s_arg_device_definition : s_device_definition
+{
+    long action_string;
+};
+
+typedef char arg_device_action_string_offset[(offsetof(s_arg_device_definition, action_string) == 0x19c) ? 1 : -1];
+typedef char arg_device_definition_size[(sizeof(s_arg_device_definition) == 0x1a0) ? 1 : -1];
+
 typedef char machine_action_string_offset[(offsetof(s_machine_definition, action_string) == 0x1a0) ? 1 : -1];
 #endif // DEVICES_DEVICE_DEFINITIONS_H

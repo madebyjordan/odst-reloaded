@@ -1,6 +1,16 @@
-ODST Reloaded includes controller, build, runtime and menu fixes from
+ODST Reloaded includes fixes by Aaron Summers (@summers-aaron)
+https://github.com/summers-aaron/halo-3-odst
+Adapted from v0.1.1 (bdf6e23), v0.1.2 (b0075c7) and v0.1.3 (4379719)
+for audio terminals, PDA controls and holograms, VISR outlines, motion
+blur and dynamic shadows. See LICENSE for the upstream terms.
+
+ODST Reloaded includes controller, build, runtime, video and menu fixes from
 Halo 3 Reloaded by Jordan (@madebyjordan)
 https://github.com/madebyjordan/halo-3-reloaded
+
+Additional changes adapted from 91baad0 (fullscreen shortcuts),
+5d79bc2 (keyboard crouch), 60f8cde (speaker selection) and ca887e6
+(Theater checkpoints and shader compatibility).
 
 1. Halo 3 Reloaded contributions
 --------------------------------

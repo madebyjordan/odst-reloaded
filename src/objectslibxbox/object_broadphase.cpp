@@ -432,7 +432,11 @@ float c_object_broadphase_ray_cast_callback::add_broadphase_handle(const phys_br
 {
     const c_object_broadphase_handle *handle = static_cast<const c_object_broadphase_handle *>(broad_phase_handle);
     const s_object_broadphase_handle_data *data = &handle->m_data;
+#if !defined(_XBOX) || defined(__clang__)
+    long object_types = (m_flags.object_flags >> 1) & 0x7fff;
+#else
     long object_types = (m_flags.object_flags >> 1) & 0x3fff;
+#endif
     if ((object_types & (1 << data->object_type)) != 0 &&
         (collision_compute_cull_flags(m_flags) & data->cull_flags) == 0 &&
         fast_vector_intersects_sphere(m_point, m_vector, &data->center, data->radius) &&

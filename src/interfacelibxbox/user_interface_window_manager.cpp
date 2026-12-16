@@ -2002,6 +2002,7 @@ static __forceinline bool window_manager_screen_accepts_any_controller(long scre
 
 #if defined(HALO3_64BIT)
 extern "C" unsigned int port_string_id_translate(unsigned int);
+extern "C" unsigned int __cdecl port_string_id_from_name(const char *);
 extern "C" int port_input_last_source_is_kbm(void);
 #endif
 static long pda_string_id(unsigned long name)
@@ -2013,6 +2014,35 @@ static long pda_string_id(unsigned long name)
 #endif
 }
 
+#if !defined(_XBOX) || defined(__clang__)
+static long pda_string_id_from_name(const char *name, unsigned long fallback_h100_id)
+{
+#if defined(HALO3_64BIT)
+    const unsigned int resolved = port_string_id_from_name(name);
+    return resolved ? (long)resolved : (long)port_string_id_translate(fallback_h100_id);
+#else
+    (void)name;
+    return fallback_h100_id;
+#endif
+}
+
+static long pda_numbered_widget_id(const char *prefix, bool two_digits, long index, unsigned long fallback_first_id)
+{
+    char name[48];
+    long len = 0;
+    while (prefix[len] && len < 40) {
+        name[len] = prefix[len];
+        ++len;
+    }
+    const long number = index + 1;
+    if (two_digits || number >= 10)
+        name[len++] = (char)('0' + (number / 10));
+    name[len++] = (char)('0' + (number % 10));
+    name[len] = '\0';
+    return pda_string_id_from_name(name, fallback_first_id + (unsigned long)index);
+}
+
+#endif
 static long pda_screen_name(long panel, bool half)
 {
     // Retail scn3 names in h100: map, fourth-wall recordings, objectives.
@@ -2222,17 +2252,45 @@ static bool pda_focus_selected_beacon(s_pda_player_state &player)
     return pda_focus_camera_on(player, global_scenario->cutscene_flags[player.selected_beacon].position);
 }
 
-// ODST Y-button focus cycle on NAV: Player -> Custom Waypoint (if set) -> Selected Beacon (if any).
+// Cycle between the player, a custom waypoint and the available beacon targets.
 static bool pda_cycle_camera_focus(s_pda_player_state &player, long user)
 {
+#if !defined(_XBOX) || defined(__clang__)
+    real_point3d targets[10];
+    long target_beacons[10];
+#else
     real_point3d targets[3];
+#endif
     long count = 0;
+#if !defined(_XBOX) || defined(__clang__)
+    if (const object_datum *unit = pda_get_unit(user)) {
+        targets[count] = unit->position;
+        target_beacons[count++] = NONE;
+    }
+    if (player.waypoint_set) {
+        targets[count] = player.waypoint;
+        target_beacons[count++] = NONE;
+    }
+    if (const s_pda_marker_group *group = pda_beacon_group()) {
+        for (long i = 0; i < group->count && count < NUMBEROF(targets); ++i) {
+            const s_pda_marker &marker = group->markers[i];
+            if (!global_scenario || marker.type != 0 || (unsigned short)marker.index >= global_scenario->cutscene_flags.count())
+                continue;
+            targets[count] = global_scenario->cutscene_flags[marker.index].position;
+            target_beacons[count++] = marker.index;
+        }
+    } else if (global_scenario && (unsigned long)player.selected_beacon < (unsigned long)global_scenario->cutscene_flags.count()) {
+        targets[count] = global_scenario->cutscene_flags[player.selected_beacon].position;
+        target_beacons[count++] = player.selected_beacon;
+    }
+#else
     if (const object_datum *unit = pda_get_unit(user))
         targets[count++] = unit->position;
     if (player.waypoint_set)
         targets[count++] = player.waypoint;
     if (global_scenario && (unsigned long)player.selected_beacon < (unsigned long)global_scenario->cutscene_flags.count())
         targets[count++] = global_scenario->cutscene_flags[player.selected_beacon].position;
+#endif
     if (count == 0)
         return false;
     // Find whichever target is closest to the current camera center; if already near it, advance to the next target.
@@ -2248,6 +2306,10 @@ static bool pda_cycle_camera_focus(s_pda_player_state &player, long user)
         }
     }
     const long pick = (best_d2 <= 4.0f && count > 1) ? (closest + 1) % count : closest;
+#if !defined(_XBOX) || defined(__clang__)
+    if (target_beacons[pick] != NONE)
+        player.selected_beacon = target_beacons[pick];
+#endif
     return pda_focus_camera_on(player, targets[pick]);
 }
 
@@ -2283,11 +2345,21 @@ static bool pda_sample_map(const s_pda_definition &map, long bitmap_index, const
     const bitmap_group *bitmap = TAG_TRY_AND_GET('bitm', bitmap_group, bitmap_index);
     if (!bitmap || bitmap->bitmaps.count == 0)
         return false;
+#if !defined(_XBOX) || defined(__clang__)
+    // ODST 0x825a22b8 samples world-bounds UVs with Y inverted and clamp=true; callers
+    // (0x825a1764, 0x825a2538, 0x825a2c5c, 0x825a347c) read offset +0 (color.alpha) from A8 maps.
+#else
     // ODST 0x825a22b8 samples the red channel in world-bounds UVs, with Y inverted.
+#endif
     const real_point2d uv = { (position.x - map.minimum.x) / width, 1.0f - (position.y - map.minimum.y) / height };
     real_argb_color color;
+#if !defined(_XBOX) || defined(__clang__)
+    bitmap_group_2d_get_real_pixel(&color, bitmap_index, 0, &uv, 0, 0, true);
+    value = color.alpha;
+#else
     bitmap_group_2d_get_real_pixel(&color, bitmap_index, 0, &uv, 0, 0, false);
     value = color.red;
+#endif
     return true;
 }
 
@@ -2334,14 +2406,25 @@ static void pda_camera_pose(const s_pda_definition &map, const s_pda_camera_stat
 
 static bool pda_is_map_widget(c_gui_model_widget &widget)
 {
+#if !defined(_XBOX) || defined(__clang__)
+    const long name = widget.get_name();
+    return name != 0 &&
+        (name == pda_string_id_from_name("chief", 0x5f8c) || name == pda_string_id_from_name("pda_model", 0x607a)) &&
+#else
     return (widget.get_name() == pda_string_id(0x5f8c) || widget.get_name() == pda_string_id(0x607a)) &&
+#endif
         pda_panel_of_screen(widget.get_parent_screen()) == 0;
 }
 
 static c_gui_model_widget *pda_get_map_widget(c_gui_screen_widget &screen)
 {
+#if !defined(_XBOX) || defined(__clang__)
+    c_gui_model_widget *widget = screen.get_child_model_widget(pda_string_id_from_name("chief", 0x5f8c));
+    return widget ? widget : screen.get_child_model_widget(pda_string_id_from_name("pda_model", 0x607a));
+#else
     c_gui_model_widget *widget = screen.get_child_model_widget(pda_string_id(0x5f8c));
     return widget ? widget : screen.get_child_model_widget(pda_string_id(0x607a));
+#endif
 }
 
 static long pda_beacon_under_cursor(c_gui_screen_widget &screen, const s_pda_player_state &player)
@@ -2374,9 +2457,18 @@ static long pda_beacon_under_cursor(c_gui_screen_widget &screen, const s_pda_pla
         const s_pda_marker &marker = group->markers[i];
         if (marker.type || (unsigned short)marker.index >= global_scenario->cutscene_flags.count())
             continue;
+#if !defined(_XBOX) || defined(__clang__)
+        const long icon_name = pda_numbered_widget_id("beacon_waypoint", false, i, 0x5fb1);
+        c_gui_bitmap_widget *icon = beacon_group ? beacon_group->get_child_bitmap_widget(icon_name) : nullptr;
+#else
         c_gui_bitmap_widget *icon = beacon_group ? beacon_group->get_child_bitmap_widget(pda_string_id(0x5fb1 + i)) : nullptr;
+#endif
         if (!icon)
+#if !defined(_XBOX) || defined(__clang__)
+            icon = screen.get_child_bitmap_widget(icon_name);
+#else
             icon = screen.get_child_bitmap_widget(pda_string_id(0x5fb1 + i));
+#endif
         if (!icon)
             continue;
         const real_point3d &flag = global_scenario->cutscene_flags[marker.index].position;
@@ -2752,17 +2844,35 @@ static void pda_update_nav_markers(c_gui_screen_widget &screen, e_window_index w
 
     static const struct {
         unsigned long group;
+#if !defined(_XBOX) || defined(__clang__)
+        const char *group_name;
+        const char *icon_prefix;
+        bool two_digits;
+#endif
         unsigned long first_icon;
         long count;
     } marker_widgets[] = {
+#if !defined(_XBOX) || defined(__clang__)
+        { 0x1053a, nullptr, "beacon_waypoint", false, 0x5fb1, 8 }, // Beacons.
+        { 0x1053f, nullptr, "enemy_ai_waypoint", false, 0x5fb9, 8 }, // Enemy AI.
+        { 0x1053e, nullptr, "friendly_ai_waypoint", false, 0x5fc1, 8 }, // Friendly AI.
+        { 0x5fc9, "arg_waypoints", "arg_waypoint", true, 0x5fca, 31 }, // ARG.
+        { 0x10540, nullptr, "arg_waypoint", true, 0x5fca, 31 }, // Campaign markers use the same icon names in their own group.
+#else
         { 0x1053a, 0x5fb1, 8 }, // Beacons.
         { 0x1053f, 0x5fb9, 8 }, // Enemy AI.
         { 0x1053e, 0x5fc1, 8 }, // Friendly AI.
         { 0x5fc9, 0x5fca, 31 }, // ARG.
         { 0x10540, 0x5fca, 31 }, // Campaign markers use the same icon names in their own group.
+#endif
     };
     for (const auto &widgets : marker_widgets) {
+#if !defined(_XBOX) || defined(__clang__)
+        const long name = widgets.group_name ? pda_string_id_from_name(widgets.group_name, widgets.group)
+                                             : pda_string_id(widgets.group);
+#else
         const long name = pda_string_id(widgets.group);
+#endif
         c_gui_widget *group = screen.get_child_widget(_gui_group_widget, name);
         if (!group)
             continue;
@@ -2773,7 +2883,12 @@ static void pda_update_nav_markers(c_gui_screen_widget &screen, e_window_index w
                     markers = &candidate;
         for (long i = 0; i < widgets.count; ++i) {
             const s_pda_marker *marker = markers && i < markers->count ? &markers->markers[i] : nullptr;
+#if !defined(_XBOX) || defined(__clang__)
+            auto *icon = group->get_child_bitmap_widget(
+                pda_numbered_widget_id(widgets.icon_prefix, widgets.two_digits, i, widgets.first_icon));
+#else
             auto *icon = group->get_child_bitmap_widget(pda_string_id(widgets.first_icon + i));
+#endif
             if (widgets.group == 0x1053a) {
                 bool targeted = false;
                 if (marker && marker->type == 0)
@@ -3467,24 +3582,39 @@ static bool pda_handle_event(const s_event_record &event, c_gui_screen_widget *s
         return false;
     if (event.type != 13) {
         bool dpad = event.component >= 8 && event.component <= 11 && event.type <= 4;
+#if defined(HALO3_64BIT)
+        if (panel == 0 && (event.type == _event_type_tab_up || event.type == _event_type_tab_down)) {
+            const bool wheel_zoom = event.component == _controller_component_right_stick_up ||
+                event.component == _controller_component_right_stick_down;
+            bool kbm_scroll = wheel_zoom;
+            if (!kbm_scroll && dpad && event.controller == _controller0 && port_input_last_source_is_kbm()) {
+                const bool up = event.type == _event_type_tab_up;
+                const auto &buttons = input_abstraction_globals.input_states[event.controller].buttons;
+                // Fallback when mouse-wheel scroll arrives on D-pad without a held D-pad key.
+                kbm_scroll = !buttons[up ? 2 : 3].get_down_frames();
+            }
+            if (kbm_scroll) {
+                if (!(mask & 32))
+                    return true;
+                const bool up = event.type == _event_type_tab_up;
+                if (const s_pda_definition *map = pda_get_map(pda_map_index()))
+                    p->camera.zoom_velocity += up ? map->zoom_speed : -map->zoom_speed;
+                players_queue_pda_zoom(player_index, up);
+                return true;
+            }
+        }
+#endif
         if (!(mask & (dpad ? 16 : 32)))
             return true;
         if (panel == 0 && event.type >= 1 && event.type <= 4) {
 #if defined(HALO3_64BIT)
-            if (dpad && event.controller == _controller0 && port_input_last_source_is_kbm()) {
-                if ((event.type == _event_type_tab_up || event.type == _event_type_tab_down) && (mask & 32)) {
-                    const bool up = event.type == _event_type_tab_up;
-                    const auto &buttons = input_abstraction_globals.input_states[event.controller].buttons;
-                    // Mouse-wheel events arrive as UI scroll events without a held D-pad key.
-                    if (!buttons[up ? 2 : 3].get_down_frames()) {
-                        if (const s_pda_definition *map = pda_get_map(pda_map_index()))
-                            p->camera.zoom_velocity += up ? map->zoom_speed : -map->zoom_speed;
-                        return true;
-                    }
-                }
-            }
+            // On KBM, WASD and arrow keys both emit D-pad and drive free-panning in pda_update_camera;
+            // don't hijack them to snap/cycle beacons (use Y to cycle focus on KBM, D-pad on gamepad).
+            const bool kbm_pan = dpad && event.controller == _controller0 && port_input_last_source_is_kbm();
+#else
+            const bool kbm_pan = false;
 #endif
-            if (dpad) {
+            if (dpad && !kbm_pan) {
                 const long previous = p->selected_beacon;
                 pda_next_beacon(*p, event.type == 1 || event.type == 2);
                 const bool moved = pda_focus_selected_beacon(*p);

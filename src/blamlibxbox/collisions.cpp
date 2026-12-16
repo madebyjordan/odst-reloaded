@@ -318,7 +318,11 @@ bool collision_test_point(s_collision_test_flags flags, const real_point3d *poin
                     if ((flags.object_flags & 1) && !hit) {
                         const void *payload_data = 0;
                         unsigned short cull_flags = collision_compute_cull_flags(flags);
+#if !defined(_XBOX) || defined(__clang__)
+                        unsigned short object_types = (unsigned short)((flags.object_flags >> 1) & 0x7fff);
+#else
                         unsigned short object_types = (unsigned short)((flags.object_flags >> 1) & 0x3fff);
+#endif
 #if defined(HALO3_64BIT)
                         s_cluster_partition_iterator iterator;
                         for (long object_index = cluster_partition_get_first_datum_and_payload(
@@ -2374,7 +2378,11 @@ static const unsigned long k_collision_default_object_mask = 0x2985;
 // @address 0x7085c8 ??__Ek_collision_test_objects@@YAXXZ
 s_collision_test_flags k_collision_test_objects = collision_test_flags_new(0, k_collision_default_object_mask);
 // @address 0x7085e8 ??__Ek_collision_test_all_objects@@YAXXZ
+#if !defined(_XBOX) || defined(__clang__)
+s_collision_test_flags k_collision_test_all_objects = collision_test_flags_new(0, 0xfffe);
+#else
 s_collision_test_flags k_collision_test_all_objects = collision_test_flags_new(0, 0x7ffe);
+#endif
 // @address 0x708608 ??__Ek_projectiles_collision_test_flags@@YAXXZ
 s_collision_test_flags k_projectiles_collision_test_flags
     = collision_test_flags_new(k_collision_test_structure_and_water.collision_flags | 0x24000,

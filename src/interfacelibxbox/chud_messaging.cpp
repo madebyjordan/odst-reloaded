@@ -720,6 +720,10 @@ static __forceinline long chud_device_get_action_string(long device_index)
         return chud_post_definition<s_control_definition>(device_index)->action_string;
     case _object_type_terminal:
         return chud_post_definition<s_machine_definition>(device_index)->action_string;
+#if !defined(_XBOX) || defined(__clang__)
+    case _object_type_arg_device:
+        return chud_post_definition<s_arg_device_definition>(device_index)->action_string;
+#endif
     }
     return 0;
 }
@@ -865,7 +869,11 @@ void chud_post_action_response(long user_index)
             }
             break;
         case 3:
+#if !defined(_XBOX) || defined(__clang__)
+            if (player_interaction_exists(player_index, _object_mask_terminal | _object_mask_control | _object_mask_arg_device, interaction))
+#else
             if (player_interaction_exists(player_index, _object_mask_terminal | _object_mask_control, interaction))
+#endif
             {
                 long string = chud_device_get_action_string(interaction->object_index);
                 if (string != 0)

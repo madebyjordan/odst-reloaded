@@ -802,7 +802,11 @@ void impacts_create_orphaned_impacts(void)
     long count = 0;
     iterator.m_datum = 0;
     iterator.m_signature = 0x86868686;
+#if !defined(_XBOX) || defined(__clang__)
+    iterator.m_type_mask = 0x5cdf;
+#else
     iterator.m_type_mask = 0x1cdf;
+#endif
     iterator.m_header_mask = 0;
     iterator.m_match_flags = 0;
     long resume_index = g_impacts_globals->orphaned_impacts_resume_index;

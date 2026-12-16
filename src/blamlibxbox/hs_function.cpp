@@ -4285,7 +4285,11 @@ static __forceinline void device_animate_position(long device_index, float posit
     float acceleration_duration, float deceleration_duration, bool interpolate)
 {
     if (device_index != -1) {
+#if !defined(_XBOX) || defined(__clang__)
+        device_datum *device = (device_datum *)object_try_and_get_and_verify_type(device_index, 0x4190);
+#else
         device_datum *device = (device_datum *)object_try_and_get_and_verify_type(device_index, 0x190);
+#endif
         if (device && (device->device_flags & 0x8)) {
             device->device_flags &= ~0x20;
             setup_device_animation_control(&device->position_control, position, duration, acceleration_duration, deceleration_duration,
@@ -4313,7 +4317,11 @@ static __forceinline void device_animate_overlay(long device_index, float positi
     float acceleration_duration, float deceleration_duration)
 {
     if (device_index != -1) {
+#if !defined(_XBOX) || defined(__clang__)
+        device_datum *device = (device_datum *)object_try_and_get_and_verify_type(device_index, 0x4190);
+#else
         device_datum *device = (device_datum *)object_try_and_get_and_verify_type(device_index, 0x190);
+#endif
         if (device && (device->device_flags & 0x10)) {
             device->device_flags &= ~0x40;
             setup_device_animation_control(&device->power_and_overlay_control, position, duration, acceleration_duration, deceleration_duration,

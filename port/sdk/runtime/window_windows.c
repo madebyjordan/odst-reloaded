@@ -101,6 +101,7 @@ typedef struct {
 #define W_WM_CHAR 0x0102
 #define W_WM_SYSKEYDOWN 0x0104
 #define W_WM_SYSKEYUP 0x0105
+#define W_WM_SYSCHAR 0x0106
 #define W_WM_MOUSEMOVE 0x0200
 #define W_WM_LBUTTONDOWN 0x0201
 #define W_WM_LBUTTONUP 0x0202
@@ -272,6 +273,7 @@ static struct {
     int focused;
     int close_requested;
     int mode;                    // the window mode applied (port_window_mode; the window thread's)
+    int full_mode;               // the last mode other than windowed (F11 / Alt+Enter go back to it; 0: fullscreen)
     unsigned long mode_revision; // port_config_revision when it was asked for (port_window_pump's)
     unsigned long extent_revision;
     w_rect windowed;             // the framed window's place, kept while it is borderless or fullscreen
@@ -593,6 +595,7 @@ static void enqueue(unsigned int message, w_wparam w, w_lparam l, int shift, int
 }
 
 static void window_mode_apply(int mode);
+static void window_mode_toggle(void);
 
 // Cache both positive and negative device lookups. Never query the device
 // manager per packet or interpret a generic Xbox HID report as a DualSense.
@@ -787,6 +790,15 @@ static w_lresult __stdcall procedure(void *window, unsigned int message, w_wpara
         g_w.SetCursor(0);
         return 1;
     }
+    // F11 or Alt+Enter: windowed, or back to fullscreen (or borderless, whichever was last); Settings > Display > Window
+    // Mode follows, and halo3_odst.ini keeps it. The key itself goes no further (its release does, which changes nothing).
+    if ((message == W_WM_KEYDOWN && w == 0x7a) || (message == W_WM_SYSKEYDOWN && w == 0x0d && ((w_wparam)l >> 29 & 1))) {
+        if (!((w_wparam)l >> 30 & 1)) // (not the key's auto-repeat)
+            window_mode_toggle();
+        return 0;
+    }
+    if (message == W_WM_SYSCHAR && w == '\r') // Alt+Enter's character: no menu beep
+        return 0;
     if (queued(message)) {
         if (altgr_control(message, w, l))
             return g_w.DefWindowProcA(window, message, w, l);
@@ -945,6 +957,22 @@ static void window_mode_apply(int mode)
     g_w.SetWindowPos(g_w.window, 0, (int)place.left, (int)place.top, (int)(place.right - place.left),
                      (int)(place.bottom - place.top), W_SWP_NOZORDER | W_SWP_NOOWNERZORDER | W_SWP_FRAMECHANGED);
     g_w.mode = mode;
+}
+
+// F11 / Alt+Enter, on the window thread: the setting changed and saved, which window_mode_follow then applies; a
+// launch's ODST_WINDOW_MODE holds the setting, and the window then changes for this session alone.
+static void window_mode_toggle(void)
+{
+    if (g_w.mode != PORT_WINDOW_MODE_WINDOWED)
+        g_w.full_mode = g_w.mode;
+    const int next = g_w.mode != PORT_WINDOW_MODE_WINDOWED ? PORT_WINDOW_MODE_WINDOWED
+                     : g_w.full_mode == PORT_WINDOW_MODE_BORDERLESS ? PORT_WINDOW_MODE_BORDERLESS
+                                                                    : PORT_WINDOW_MODE_FULLSCREEN;
+    static const char *const k_names[] = { "windowed", "borderless", "fullscreen" };
+    if (port_config_set(PORT_SETTING_WINDOW_MODE, k_names[next]) > 0)
+        port_config_save();
+    else
+        window_mode_apply(next);
 }
 
 // The mode halo3_odst.ini (or ODST_WINDOW_MODE) asks for now, once the settings changed (Start Menu > Settings): handed to

@@ -140,7 +140,11 @@ enum e_simulation_entity_type simulation_entity_type_from_object_creation(long d
         }
         break;
     case _object_type_projectile: result = _simulation_entity_type_projectile; break;
+#if !defined(_XBOX) || defined(__clang__)
+    case _object_type_terminal: case _object_type_machine: case _object_type_control: case _object_type_arg_device: result = _simulation_entity_type_device; break;
+#else
     case _object_type_terminal: case _object_type_machine: case _object_type_control: result = _simulation_entity_type_device; break;
+#endif
     case _object_type_scenery:
         if (game_engine_sandbox_is_active())
         {

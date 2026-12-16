@@ -938,7 +938,11 @@ extern "C" void damage_handle_acceleration(long object_index, long damage_effect
                 acceleration.i = acceleration_direction.i * acceleration_scale;
                 acceleration.j = acceleration_direction.j * acceleration_scale;
                 acceleration.k = acceleration_direction.k * acceleration_scale;
+#if !defined(_XBOX) || defined(__clang__)
+                if ((object_type_mask & 0x5cdf) != 0)
+#else
                 if ((object_type_mask & 0x1cdf) != 0)
+#endif
                 {
                     float threshold = (object_type_mask & 1) ? g_damage_acceleration_threshold_biped : g_damage_acceleration_threshold;
                     if (acceleration_scale <= threshold)

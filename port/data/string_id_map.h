@@ -27,6 +27,7 @@ extern "C" {
 int PORT_MS_ABI port_string_id_map_build(const void *indices_be, uint32_t count, const char *text, uint32_t text_size);
 void PORT_MS_ABI port_string_id_map_clear(void);
 uint32_t PORT_MS_ABI port_string_id_translate(uint32_t odst_string_id);
+uint32_t PORT_MS_ABI port_string_id_from_name(const char *name);
 
 /* Counts from the last build: strings, those Halo 3 knows. */
 void PORT_MS_ABI port_string_id_map_stats(uint32_t *count, uint32_t *known);

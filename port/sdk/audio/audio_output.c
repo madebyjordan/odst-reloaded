@@ -8,6 +8,7 @@
 // submix (waves_bypass.c), already holds each channel at -1 dBFS; this one only catches what the fold-down adds.
 // NaNs and infinities never reach the device (they become silence).
 #include "port_audio.h"
+#include "../runtime/port_config.h"
 #include "audio_host.h"
 
 #define RING_FRAMES PORT_AUDIO_RING_FRAMES
@@ -374,10 +375,7 @@ unsigned PORT_MS_ABI port_audio_open(void)
             port_audio_host_sleep_us(1000);
         return g_sink.channels == 6 ? 6u : 2u;
     }
-    char text[512];
-    unsigned channels = 2;
-    if (port_audio_getenv("ODST_AUDIO_CHANNELS", text, sizeof(text)) && text[0] == '6' && text[1] == 0)
-        channels = 6;
+    unsigned channels = port_config_audio_channels();
     char backend[512];
     if (!port_audio_getenv("ODST_AUDIO_BACKEND", backend, sizeof(backend)))
         backend[0] = 0;

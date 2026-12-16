@@ -73,6 +73,20 @@ static int key_bit(const unsigned char *bits, unsigned int keycode)
     return (bits[(keycode & 0xffu) >> 3] >> (keycode & 7u)) & 1;
 }
 
+// F11: windowed, or back to fullscreen (or borderless, whichever was last). The setting changes and is saved
+// (Settings > Display > Window Mode follows); the window's mode follow applies it. The key goes no further.
+static int g_full_window_mode = PORT_WINDOW_MODE_FULLSCREEN;
+static void window_mode_toggle(void)
+{
+    const int mode = port_config_window_mode();
+    if (mode != PORT_WINDOW_MODE_WINDOWED)
+        g_full_window_mode = mode;
+    static const char *const k_names[] = { "windowed", "borderless", "fullscreen" };
+    if (port_config_set(PORT_SETTING_WINDOW_MODE,
+                        k_names[mode != PORT_WINDOW_MODE_WINDOWED ? PORT_WINDOW_MODE_WINDOWED : g_full_window_mode]) > 0)
+        port_config_save();
+}
+
 static void key_bit_set(unsigned char *bits, unsigned int keycode, int on)
 {
     const unsigned char mask = (unsigned char)(1u << (keycode & 7u));
@@ -2268,6 +2282,11 @@ static void wl_dispatch_key(unsigned int evdev, int press, int repeat)
             g_wl.num_lock ^= 1;
     }
 
+    if (evdev == KEY_F11) {
+        if (press && !repeat)
+            window_mode_toggle();
+        return;
+    }
     const enum e_port_key pk = wl_port_key(evdev);
     if (g_wl.guide)
         wl_guide_key_event(evdev, !press ? GUIDE_KEY_RELEASED : repeat ? GUIDE_KEY_REPEATED : GUIDE_KEY_PRESSED);
@@ -3314,6 +3333,11 @@ static void x11_handle_input(x_event *event)
         key_bit_set(g_x.keys_down, keycode, press);
         if (!press)
             key_bit_set(g_x.keys_held_over, keycode, 0);
+        if (key_of_x11(g_x.XLookupKeysym(event, 0)) == k_port_key_f11) {
+            if (press && !repeat)
+                window_mode_toggle();
+            break;
+        }
         if (g_x.guide)
             x11_guide_key_event(event, !press ? GUIDE_KEY_RELEASED : repeat ? GUIDE_KEY_REPEATED : GUIDE_KEY_PRESSED);
         if (!g_x.guide || !press) {

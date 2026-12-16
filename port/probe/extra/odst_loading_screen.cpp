@@ -1092,26 +1092,39 @@ void draw_node(const byte *node, const float *parent, float alpha)
     }
 
     if (node_is(node, k_blurred_nodes, 3)) {
-        // the background layers end blurred: two separable passes through ODST surface 21
+        // the background layers end blurred: separable passes through ODST surface 21.
+        // Retail 0x8205bc40 seeds c0 = (0, 0, 1/3, 1/3) for the 3-tap box blur. At custom
+        // resolutions taller than 640p, repeat passes with stride <= sqrt(2) px to match
+        // retail 640p blur variance cleanly without triple-ghosting thin vector lines.
         if (c_rasterizer::get_current_alpha_blend_mode() != c_rasterizer::_alpha_blend_opaque) {
             c_rasterizer::set_current_alpha_blend_mode(c_rasterizer::_alpha_blend_opaque);
             D3DDevice_SetRenderState_AlphaBlendEnable(device(), 0);
         }
-        for (long pass = 0; pass < 2; pass++) {
-            c_rasterizer::resolve_surface(k_surface_blur, 0, NULL, 0, 0);
-            c_rasterizer::set_render_target(0, c_rasterizer::_surface_display);
-            set_scissor_content();
-            set_shaders(7);
-            c_rasterizer::set_aliased_surface_as_texture(0, k_surface_blur);
-            float offsets[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-            // Halo 3's get_surface_height() returns description.width; get_surface_width() returns description.height.
-            if (pass == 0)
-                offsets[0] = 1.0f / (float)c_rasterizer::get_surface_height(k_surface_blur);
-            else
-                offsets[1] = 1.0f / (float)c_rasterizer::get_surface_width(k_surface_blur);
-            set_pixel_constant(0, offsets);
-            const float half_pixel = -0.5f / g_odst.content_scale;
-            draw_screen_quad(half_pixel, half_pixel, k_virtual_width, k_virtual_height, 1.0f);
+        // Halo 3's get_surface_height() returns description.width; get_surface_width() returns description.height.
+        const float blur_w = (float)c_rasterizer::get_surface_height(k_surface_blur);
+        const float blur_h = (float)c_rasterizer::get_surface_width(k_surface_blur);
+        const float scale = blur_h > 640.0f ? blur_h / 640.0f : 1.0f;
+        long reps = scale > 1.0f ? (long)ceilf(scale * scale * 0.5f) : 1;
+        if (reps < 1) reps = 1;
+        if (reps > 8) reps = 8;
+        const float step = scale > 1.0f ? scale / sqrtf((float)reps) : 1.0f;
+        const float weight = 1.0f / 3.0f;
+        for (long r = 0; r < reps; r++) {
+            for (long pass = 0; pass < 2; pass++) {
+                c_rasterizer::resolve_surface(k_surface_blur, 0, NULL, 0, 0);
+                c_rasterizer::set_render_target(0, c_rasterizer::_surface_display);
+                set_scissor_content();
+                set_shaders(7);
+                c_rasterizer::set_aliased_surface_as_texture(0, k_surface_blur);
+                float offsets[4] = { 0.0f, 0.0f, weight, weight };
+                if (pass == 0)
+                    offsets[0] = step / blur_w;
+                else
+                    offsets[1] = step / blur_h;
+                set_pixel_constant(0, offsets);
+                const float half_pixel = -0.5f / g_odst.content_scale;
+                draw_screen_quad(half_pixel, half_pixel, k_virtual_width, k_virtual_height, 1.0f);
+            }
         }
         if (c_rasterizer::get_current_alpha_blend_mode() != c_rasterizer::_alpha_blend_alpha_blend) {
             c_rasterizer::set_current_alpha_blend_mode(c_rasterizer::_alpha_blend_alpha_blend);

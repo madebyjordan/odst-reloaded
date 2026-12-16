@@ -10,6 +10,7 @@
 #include "interface/gui_widget_hierarchy.h"
 #include "interface/interface_constants.h"
 #include "interface/user_interface_messages.h"
+#include "interface/user_interface_pda.h"
 #include "interface/user_interface_clock.h"
 #include "interface/user_interface_window_manager.h"
 #include "interface/user_interface_text_render.h"
@@ -256,6 +257,12 @@ bool handle_pointer(c_gui_screen_widget *screen, e_window_index window, const po
         else
             controller_event(up ? _event_type_tab_up : _event_type_tab_down,
                              up ? _controller_component_dpad_up : _controller_component_dpad_down);
+        return true;
+    }
+    if (wheel && user_interface_pda_is_active(window)) {
+        const bool up = event.action == port_ui_mouse_up;
+        controller_event(up ? _event_type_tab_up : _event_type_tab_down,
+                         up ? _controller_component_right_stick_up : _controller_component_right_stick_down);
         return true;
     }
     return false;

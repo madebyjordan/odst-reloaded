@@ -5144,10 +5144,27 @@ static __forceinline void players_update_unit_control_maintain(long unit_index)
     control.looking_vector = unit->unit.desired_looking_vector;
     unit_control(unit_index, &control);
 }
+#if defined(HALO3_64BIT)
+extern "C" int __cdecl port_input_last_source_is_kbm(void);
+// The UI only queues wheel input. Consume it alongside the other tutorial
+// controls on the game tick, never by writing player state from a UI callback.
+static unsigned int g_pda_zoom[16];
+void players_queue_pda_zoom(long player_index, bool zoom_in)
+{
+    const unsigned short slot = (unsigned short)player_index;
+    if (slot < NUMBEROF(g_pda_zoom))
+        __atomic_fetch_or(&g_pda_zoom[slot], zoom_in ? 1u : 2u, __ATOMIC_RELEASE);
+}
+#endif
+
 // Read the player's simulation action and its own local controls before gameplay inhibition.
 // The native update only carries the OR of all players' Halo 3 test flags.
 static unsigned long players_sample_action_tests(s_player_action_test_state &tests, const player_action &action,
-    s_game_input_state &input, unsigned long keyboard)
+    s_game_input_state &input, unsigned long keyboard
+#if defined(HALO3_64BIT)
+    , bool kbm_pda, unsigned int wheel
+#endif
+    )
 {
     tests.consumed_keyboard &= keyboard;
     unsigned long down = keyboard & ~tests.consumed_keyboard;
@@ -5188,6 +5205,39 @@ static unsigned long players_sample_action_tests(s_player_action_test_state &tes
     for (long i = 0; i < NUMBEROF(physical); ++i)
         if (input.buttons[physical[i].button].get_down_frames())
             sample |= 1u << physical[i].test;
+#if defined(HALO3_64BIT)
+    if (kbm_pda) {
+        // While the PDA is open, KBM uses the UI menu context where throttle/look are zeroed
+        // and WASD/arrows (D-pad) pan while PageUp/PageDown (triggers) zoom.
+        unsigned long pc_flags = 0;
+        if (input.buttons[_gamepad_button_dpad_up].get_down_frames()) {
+            sample |= 1u << _odst_test_move_forward;
+            pc_flags |= 0x4000u;
+        }
+        if (input.buttons[_gamepad_button_dpad_down].get_down_frames()) {
+            sample |= 1u << _odst_test_move_backward;
+            pc_flags |= 0x8000u;
+        }
+        if (input.buttons[_gamepad_button_dpad_left].get_down_frames()) {
+            sample |= 1u << _odst_test_move_left;
+            pc_flags |= 0x10000u;
+        }
+        if (input.buttons[_gamepad_button_dpad_right].get_down_frames()) {
+            sample |= 1u << _odst_test_move_right;
+            pc_flags |= 0x20000u;
+        }
+        if ((wheel & 1u) || input.buttons[_gamepad_button_left_trigger].get_down_frames()) {
+            sample |= (1u << _odst_test_look_up) | (1u << 19);
+            pc_flags |= 0x400u | 0x800000u;
+        }
+        if ((wheel & 2u) || input.buttons[_gamepad_button_right_trigger].get_down_frames()) {
+            sample |= (1u << _odst_test_look_down) | (1u << 20);
+            pc_flags |= 0x800u | 0x1000000u;
+        }
+        if (pc_flags && player_control_globals)
+            player_control_globals->input_flags |= pc_flags;
+    }
+#endif
 
     // Switching weapons/grenades is reported on release. A Y confirmation consumes the switch.
     const unsigned long rotate = (1u << _odst_test_rotate_weapons) | (1u << _odst_test_rotate_grenades);
@@ -5341,9 +5391,17 @@ void players_update_before_game(const simulation_update *update)
                 port_input_kbm_state keys;
                 if (port_input_keyboard_actions(controller, &keys))
                     keyboard = keys.down;
+                const unsigned int wheel = absolute_index < NUMBEROF(g_pda_zoom) ?
+                    __atomic_exchange_n(&g_pda_zoom[absolute_index], 0u, __ATOMIC_ACQ_REL) : 0;
+                const bool kbm_pda = controller == _controller0 && (wheel || port_input_last_source_is_kbm()) &&
+                    !campaign_prompt_input::synchronized(game_globals->options) && pda_screen_is_open(player_index);
 #endif
                 reserved_action = players_sample_action_tests(players_globals->action_tests[absolute_index], *action,
-                    input_abstraction_globals.input_states[controller], keyboard) != 0;
+                    input_abstraction_globals.input_states[controller], keyboard
+#if defined(HALO3_64BIT)
+                    , kbm_pda, wheel
+#endif
+                    ) != 0;
             }
 #if !defined(_XBOX) || defined(__clang__)
             if (campaign_prompt_input::synchronized(game_globals->options))

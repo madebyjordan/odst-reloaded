@@ -522,7 +522,11 @@ extern "C" long *hs_destination_get_pointer(hs_thread *thread, hs_destination_po
 // @rdata 0x82034174..0x82034188
 static const short k_hs_object_cast_type_masks[10] =
 {
+#if !defined(_XBOX) || defined(__clang__)
+    -1, 0x1003, 2, 4, 0x4190, 0x40, 0x2000, 0, 0, 0
+#else
     -1, 0x1003, 2, 4, 0x190, 0x40, 0x2000, 0, 0, 0
+#endif
 };
 // @rdata-end
 

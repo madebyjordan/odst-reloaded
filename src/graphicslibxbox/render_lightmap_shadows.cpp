@@ -82,7 +82,11 @@ struct render_lighting;
 struct D3DDevice;
 struct s_shadow_bounds_vertices
 {
+#if !defined(_XBOX) || defined(__clang__)
+    unsigned short vertices[56][4];
+#else
     short vertices[56][4];
+#endif
     float following_constants[2];
 };
 // @address 0x11df71c g_effect_render_globals
@@ -476,11 +480,69 @@ static __forceinline void render_lightmap_shadows_alpha_blend(long mode)
         rasterizer_set_device_alpha_blend_mode(c_rasterizer::get_device(), mode);
     }
 }
-// @rdata 0x82024d20..0x82024ef0
+// @rdata 0x82024d20..0x82024ef0 (ODST 0x8203c778..0x8203c938: USHORT4N [0..65534] matching _vertex_type_tiny_position)
 static const float render_lightmap_shadows_bounds_prefix[2] = { 2.0f, 1.0f };
 static const s_shadow_bounds_vertices render_lightmap_shadows_bounds_data =
 {
     {
+#if !defined(_XBOX) || defined(__clang__)
+        { 65534, 65534, 46340, 0 },
+        { 65534, 46340, 65534, 0 },
+        { 65534, 46340, 0, 0 },
+        { 65534, 65534, 19194, 0 },
+        { 65534, 46340, 65534, 0 },
+        { 65534, 19194, 65534, 0 },
+        { 65534, 19194, 0, 0 },
+        { 65534, 46340, 0, 0 },
+        { 65534, 19194, 65534, 0 },
+        { 65534, 0, 46340, 0 },
+        { 65534, 0, 19194, 0 },
+        { 65534, 19194, 0, 0 },
+        { 10922, 65534, 46340, 0 },
+        { 10922, 65534, 19194, 0 },
+        { 0, 46340, 0, 0 },
+        { 0, 46340, 65534, 0 },
+        { 0, 46340, 65534, 0 },
+        { 0, 46340, 0, 0 },
+        { 0, 19194, 0, 0 },
+        { 0, 19194, 65534, 0 },
+        { 0, 19194, 65534, 0 },
+        { 0, 19194, 0, 0 },
+        { 10922, 0, 19194, 0 },
+        { 10922, 0, 46340, 0 },
+        { 65534, 65534, 46340, 0 },
+        { 65534, 65534, 19194, 0 },
+        { 10922, 65534, 19194, 0 },
+        { 10922, 65534, 46340, 0 },
+        { 65534, 0, 46340, 0 },
+        { 10922, 0, 46340, 0 },
+        { 10922, 0, 19194, 0 },
+        { 65534, 0, 19194, 0 },
+        { 65534, 46340, 65534, 0 },
+        { 0, 46340, 65534, 0 },
+        { 0, 19194, 65534, 0 },
+        { 65534, 19194, 65534, 0 },
+        { 65534, 46340, 0, 0 },
+        { 65534, 19194, 0, 0 },
+        { 0, 19194, 0, 0 },
+        { 0, 46340, 0, 0 },
+        { 65534, 46340, 65534, 0 },
+        { 65534, 65534, 46340, 0 },
+        { 10922, 65534, 46340, 0 },
+        { 0, 46340, 65534, 0 },
+        { 65534, 19194, 0, 0 },
+        { 65534, 0, 19194, 0 },
+        { 10922, 0, 19194, 0 },
+        { 0, 19194, 0, 0 },
+        { 65534, 65534, 19194, 0 },
+        { 65534, 46340, 0, 0 },
+        { 0, 46340, 0, 0 },
+        { 10922, 65534, 19194, 0 },
+        { 65534, 19194, 65534, 0 },
+        { 0, 19194, 65534, 0 },
+        { 10922, 0, 46340, 0 },
+        { 65534, 0, 46340, 0 }
+#else
         { 32767, 32767, 13573, 0 },
         { 32767, 13573, 32767, 0 },
         { 32767, 13573, -32767, 0 },
@@ -537,6 +599,7 @@ static const s_shadow_bounds_vertices render_lightmap_shadows_bounds_data =
         { -32767, -13573, 32767, 0 },
         { -21845, -32767, 13573, 0 },
         { 32767, -32767, 13573, 0 }
+#endif
     },
     { 0.01745329238474369f, 0.0001f }
 };
@@ -613,9 +676,16 @@ void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, fl
     {
         render_mesh_submit_rigid_matrix(&view->m_object_bounding_box.matrix);
         real_vector4d bounds[2];
+#if !defined(_XBOX) || defined(__clang__)
+        render_lightmap_shadows_set_vector4d(&bounds[0], view->m_object_bounding_box.half_extents.i * 4.0f,
+            view->m_object_bounding_box.half_extents.j * 4.0f, view->m_object_bounding_box.half_extents.k * 4.0f, 1.0f);
+        render_lightmap_shadows_set_vector4d(&bounds[1], -view->m_object_bounding_box.half_extents.i * 2.0f,
+            -view->m_object_bounding_box.half_extents.j * 2.0f, -view->m_object_bounding_box.half_extents.k * 2.0f, 0.0f);
+#else
         render_lightmap_shadows_set_vector4d(&bounds[0], view->m_object_bounding_box.half_extents.i * 2.0f,
             view->m_object_bounding_box.half_extents.j * 2.0f, view->m_object_bounding_box.half_extents.k * 2.0f, 1.0f);
         render_lightmap_shadows_set_vector4d(&bounds[1], 0.0f, 0.0f, 0.0f, 0.0f);
+#endif
         c_rasterizer::inl_set_vertex_shader_constant(12, 2, bounds);
         if (!g_debug_shadow_bounds_solid)
         {
@@ -662,9 +732,16 @@ void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, fl
     real_vector4d bounds[2];
     const c_lightmap_shadows_view *bounds_view = view;
     const c_lightmap_shadows_view *const *bounds_reference = &bounds_view;
+#if !defined(_XBOX) || defined(__clang__)
+    render_lightmap_shadows_set_vector4d(&bounds[0], (*bounds_reference)->m_object_bounding_box.half_extents.i * 2.5f,
+        (*bounds_reference)->m_object_bounding_box.half_extents.j * 2.5f, (*bounds_reference)->m_object_bounding_box.half_extents.k * 2.5f, 1.0f);
+    render_lightmap_shadows_set_vector4d(&bounds[1], -(*bounds_reference)->m_object_bounding_box.half_extents.i * 1.25f,
+        -(*bounds_reference)->m_object_bounding_box.half_extents.j * 1.25f, -(*bounds_reference)->m_object_bounding_box.half_extents.k * 1.25f, 0.0f);
+#else
     render_lightmap_shadows_set_vector4d(&bounds[0], (*bounds_reference)->m_object_bounding_box.half_extents.i * 1.25f,
         (*bounds_reference)->m_object_bounding_box.half_extents.j * 1.25f, (*bounds_reference)->m_object_bounding_box.half_extents.k * 1.25f, 1.0f);
     render_lightmap_shadows_set_vector4d(&bounds[1], 0.0f, 0.0f, 0.0f, 0.0f);
+#endif
     c_rasterizer::set_vertex_shader_constant(12, 2, bounds);
     c_rasterizer::set_stencil_mode((c_rasterizer::e_stencil_mode)(g_debug_shadow_histencil ? 5 : 6));
     real_vector4d fade;
@@ -936,9 +1013,18 @@ void c_lightmap_shadows_view::submit_visibility_and_render(float shadow_fade, fl
     {
         render_mesh_submit_rigid_matrix(&m_object_bounding_box.matrix);
         real_vector4d constants[2];
+#if !defined(_XBOX) || defined(__clang__)
+        // ODST 0x82186b34..0x82186b9c: _vertex_type_tiny_position is USHORT4N [0..1],
+        // so scale by 2*half_extents and offset by -half_extents to cover [-half_extents, +half_extents].
+        render_lightmap_shadows_set_vector4d(&constants[0], m_object_bounding_box.half_extents.i * 2.0f,
+            m_object_bounding_box.half_extents.j * 2.0f, m_object_bounding_box.half_extents.k * 2.0f, 1.0f);
+        render_lightmap_shadows_set_vector4d(&constants[1], -m_object_bounding_box.half_extents.i,
+            -m_object_bounding_box.half_extents.j, -m_object_bounding_box.half_extents.k, 0.0f);
+#else
         render_lightmap_shadows_set_vector4d(&constants[0], m_object_bounding_box.half_extents.i, m_object_bounding_box.half_extents.j,
             m_object_bounding_box.half_extents.k, 1.0f);
         render_lightmap_shadows_set_vector4d(&constants[1], 0.0f, 0.0f, 0.0f, 0.0f);
+#endif
         c_rasterizer::inl_set_vertex_shader_constant(12, 2, constants);
         if (!g_debug_shadow_bounds_solid)
         {

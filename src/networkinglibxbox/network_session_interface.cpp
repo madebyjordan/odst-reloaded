@@ -2087,9 +2087,12 @@ void network_session_update_peer_properties(c_network_session *session, const s_
     properties.map_progress = g_network_session_interface_globals.peer.map_progress;
     properties.id = g_network_session_interface_globals.game_instance;
 #if !defined(_XBOX) || defined(__clang__)
-    // This build can play a predicted Firefight game (networking/firefight_netcode_setting.h).
-    properties.status_flags.set_unsafe(g_network_session_interface_globals.peer.flags |
-        (1UL << k_firefight_predicted_peer_status_bit));
+    // Only Firefight borrows the post-match leadership bit. Advertise even when our host preference is Original.
+    const e_gui_game_mode *mode = session->get_session_parameters()->m_parameters.ui_game_mode.get();
+    unsigned long flags = g_network_session_interface_globals.peer.flags;
+    if (mode && *mode == _gui_game_mode_survival)
+      flags |= 1UL << k_firefight_predicted_peer_status_bit;
+    properties.status_flags.set_unsafe(flags);
 #else
     properties.status_flags.set_unsafe(g_network_session_interface_globals.peer.flags);
 #endif

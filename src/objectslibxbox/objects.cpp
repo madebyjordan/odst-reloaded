@@ -3772,7 +3772,11 @@ void object_set_at_rest(long object_index, bool at_rest)
 {
     long object_type = object_header_get(object_index)->object_type;
     object_datum *object = ((object_datum *)object_get_and_verify_type(object_index, -1));
+#if !defined(_XBOX) || defined(__clang__)
+    if (((1 << object_type) & 0x5cdf) && (bool)((object->physics_flags >> 7) & 1) && object->havok_component_index != -1) {
+#else
     if (((1 << object_type) & 0x1cdf) && (bool)((object->physics_flags >> 7) & 1) && object->havok_component_index != -1) {
+#endif
         if (!at_rest) {
             havok_component_activate_rigid_bodies(objects_havok_component_get(object->havok_component_index), 0);
             objects_physics_flags_set(&object->physics_flags, 9, false);
@@ -5613,7 +5617,11 @@ void object_respond_to_physics(long object_index)
         else
             at_rest = true;
     }
+#if !defined(_XBOX) || defined(__clang__)
+    if (((1 << object_header_get(object_index)->object_type) & 0x5cdf) != 0) {
+#else
     if (((1 << object_header_get(object_index)->object_type) & 0x1cdf) != 0) {
+#endif
         if (at_rest)
             object->physics_flags |= 0x200;
         else
@@ -7719,7 +7727,11 @@ long object_new(object_placement_data *data)
                     (objects_new_validate_graph(model->animation_graph.index, definition->model.index) || definition->model.index == -1)) {
                     has_animation = true;
                     needs_orientations = ((1 << definition->object_type) & 0x23f0) == 0;
+#if !defined(_XBOX) || defined(__clang__)
+                    if (((1 << definition->object_type) & 0x4190) &&
+#else
                     if (((1 << definition->object_type) & 0x190) &&
+#endif
                         ((const s_device_definition *)tag_get(0, data->definition_index))->device_flags & 4)
                         needs_orientations = true;
                 }

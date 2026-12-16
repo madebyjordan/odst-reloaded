@@ -74,6 +74,9 @@ static const port_setting_descriptor k_gameplay_rows[] = {
 };
 
 static const port_setting_descriptor k_audio_network_rows[] = {
+    { PORT_SETTING_AUDIO_CHANNELS, "Speakers",
+      "Choose stereo or 5.1 surround sound. Restart the game to apply.",
+      { "2", "6" }, { "Stereo", "5.1 Surround" } },
     { PORT_SETTING_MIC_DEVICE, "Microphone", "Voice chat input device for multiplayer and co-op.",
       { "off", "default" }, { "Off", "System Default" } },
     { PORT_SETTING_LAN, "System Link (LAN)", "System Link games with other PCs on this network.",
@@ -116,7 +119,7 @@ static const port_settings_category k_categories[] = {
     { "Display", "Window mode, output resolution and frame pacing.", k_display_rows, ROW_COUNT(k_display_rows), 0 },
     { "Graphics", "Image quality, draw distance and split-screen detail.", k_graphics_rows, ROW_COUNT(k_graphics_rows), 0 },
     { "Gameplay / HUD", "Field of view, crosshair position, controller aiming, co-op, Firefight bots and split-screen HUD margins.", k_gameplay_rows, ROW_COUNT(k_gameplay_rows), 0 },
-    { "Audio & Network", "Voice chat, multiplayer connectivity and Firefight netcode.", k_audio_network_rows, ROW_COUNT(k_audio_network_rows), 0 },
+    { "Audio & Network", "Speakers, voice chat, multiplayer connectivity and Firefight netcode.", k_audio_network_rows, ROW_COUNT(k_audio_network_rows), 0 },
     { "Mouse & Keyboard", "Mouse look, crouch behavior and key bindings.", k_kbm_rows, ROW_COUNT(k_kbm_rows), 1 },
 };
 

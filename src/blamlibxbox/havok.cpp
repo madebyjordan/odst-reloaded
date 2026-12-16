@@ -347,7 +347,11 @@ extern "C" bool havok_object_needs_physics(long object_index, long definition_in
     if (mask & (1 << 6)) {
         result = !((((s_scenery_definition *)definition)->scenery_flags & 1) && object_index != -1 &&
                    !(_rotl((object_get(object_index))->physics_flags, 12) & 1));
+#if !defined(_XBOX) || defined(__clang__)
+    } else if (mask & 0x5cdf) { // includes _object_mask_arg_device (1 << 14)
+#else
     } else if (mask & 0x1cdf) {
+#endif
         result = true;
     } else if (mask & (1 << 5)) {
         result = (((projectile_definition *)definition)->targeting_flags >> 10) & 1;
