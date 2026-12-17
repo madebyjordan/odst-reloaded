@@ -825,6 +825,9 @@ static __forceinline void tag_resource_cache_control_unpin_resource_pages(c_tag_
             long required_index = (resource.external_handle << 1) + 1;
             s_tag_resource_control_datum_data *required_datum =
                 (s_tag_resource_control_datum_data *)(controller->m_control_data->data + ((required_index << 3) & 0x7fff8));
+#if !defined(_XBOX) || defined(__clang__)
+            if (required_datum->test_flag(5)) // as tag_resource_cache_control_pin_resource_pages
+#endif
             pages->unpin_page(required_datum->page_handle);
             ((c_tag_resource_page_table_control_interface *)controller->m_page_table)->unpin_page(resource.data->page_handle);
         }
@@ -882,6 +885,12 @@ static __forceinline void tag_resource_cache_control_pin_resource_pages(
     if (resource.enabled) {
         long required_handle = tag_resource_cache_control_internal_handle_from_external(resource.external_handle);
         s_tag_resource_control_datum_data *required_datum = (s_tag_resource_control_datum_data *)controller->m_control_data->data + (required_handle & 0xffff);
+#if !defined(_XBOX) || defined(__clang__)
+        // PC port: a resource with optional data only has no required page, and its page_handle of 0 is page 0, which it is
+        // no user of. That pin outlived tag_resource_cache_new_handle_page_move, so compacting the cache moved page 0
+        // without its bytes: the lobby's graphics turned to garbage, or the game crashed, when a map was picked after a match.
+        if (required_datum->test_flag(5))
+#endif
         ((c_tag_resource_page_table_control_interface *)controller->m_page_table)->pin_page(required_datum->page_handle);
         ((c_tag_resource_page_table_control_interface *)controller->m_page_table)->pin_page(datum_data->page_handle);
     } else {
