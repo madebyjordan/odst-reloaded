@@ -3,6 +3,9 @@
 #if !defined(_XBOX) || defined(__clang__)
 #include "networking/simulation_survival_state.h"
 #endif
+#if !defined(_XBOX) || defined(__clang__)
+#include "game/firefight_bots_hooks.h"
+#endif
 #include "game/game_time_inline.h"
 #include "camera/cinematic_scene_types.h"
 #include "camera/cinematic_scene_music_types.h"
@@ -382,7 +385,12 @@ extern "C" bool game_sound_new_material_effect_sounds(long *definition_indices, 
 extern "C" const s_default_acoustics_definition *game_sound_try_and_get_default_acoustics_definition(bool enabled)
 {
     const s_default_acoustics_definition *definition = 0;
+#if !defined(_XBOX) || defined(__clang__)
+    // PC: Firefight bots are not split-screen players (game/firefight_bots_hooks.h).
+    if (firefight_bot_view_count(tls_player_mapping_globals()->local_player_count) <= 1 && enabled) {
+#else
     if (tls_player_mapping_globals()->local_player_count <= 1 && enabled) {
+#endif
         sound_globals_reference *block = ((s_game_globals *)global_game_globals)->sound_globals.count() != 0
             ? (sound_globals_reference *)((s_game_globals *)global_game_globals)->sound_globals.address
             : 0;
@@ -1068,6 +1076,11 @@ void update_spatialization_if_first_person(long object_index, char *spatializati
         *user_index = -1;
     if ((unsigned char)*spatialization == 1) {
         for (long user = 0; user < 4; ++user) {
+#if !defined(_XBOX) || defined(__clang__)
+            // PC: a Firefight bot is nobody's ears: its sounds are heard where it is, like a squadmate's.
+            if (firefight_bot_user(user))
+                continue;
+#endif
             if (players_user_is_active(user) && game_sound_first_person_spatialization(user) && user != -1) {
                 long unit_index = tls_player_mapping_globals()->unit_indices[user];
                 if (unit_index != -1 && (object_owns_object(unit_index, object_index) || object_owns_object(object_index, unit_index))) {

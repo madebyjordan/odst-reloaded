@@ -2694,6 +2694,10 @@ bool player_handle_interaction_held(long player_index, const s_player_interactio
                 break;
             if (!players_user_index_out_of_range(perspective) && chud != 0) {
                 long sound_index = chud->rows[chud_get_user_skin_index(perspective)].equipment_pickup_sound.index;
+#if !defined(_XBOX) || defined(__clang__)
+                if (firefight_bot_user(perspective))
+                    sound_index = -1;
+#endif
                 if (sound_index != -1) {
                     unspatialized_impulse_sound_new(sound_index, 1.0f);
                     chud = ((s_chud_globals_definition *)chud_globals);
@@ -7247,7 +7251,12 @@ extern "C" void player_throw_equipment(long unit_handle, long unused, const real
             if (sound_index != NONE) {
                 long player_index = unit_object->unit.player_index;
                 if (player_index != NONE &&
-                    player_mapping_globals->player_input_user_mapping[datum_index_to_absolute_index(player_index)] != NONE)
+                    player_mapping_globals->player_input_user_mapping[datum_index_to_absolute_index(player_index)] != NONE
+#if !defined(_XBOX) || defined(__clang__)
+                    && !firefight_bot_user(
+                        player_mapping_globals->player_input_user_mapping[datum_index_to_absolute_index(player_index)])
+#endif
+                    )
                     unspatialized_impulse_sound_new(sound_index, 1.0f);
             }
         }
