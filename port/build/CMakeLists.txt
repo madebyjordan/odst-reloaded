@@ -164,6 +164,10 @@ add_library(halo3_game OBJECT ${halo3_sources})
 if(halo3_cross_unit_inline)
   set_source_files_properties(${halo3_sources} PROPERTIES OBJECT_DEPENDS "${halo3_cross_unit_inline_rsp}")
 endif()
+if(CMAKE_HOST_WIN32)
+  # The HD text reaches texture_convert.h too (see null_device.cpp below).
+  set_property(SOURCE "${HALO3_REPO}/src/graphicslibxbox/rasterizer_text.cpp" APPEND PROPERTY COMPILE_OPTIONS -nostdlibinc)
+endif()
 target_compile_definitions(halo3_game PRIVATE ${halo3_defines})
 target_compile_options(halo3_game PRIVATE ${halo3_flags})
 target_include_directories(halo3_game PRIVATE ${halo3_includes})
@@ -237,6 +241,12 @@ if(HALO3_PORT_ARCH STREQUAL "x86_64")
   target_compile_options(halo3_data PRIVATE -Wall -Wextra -Werror)
 endif()
 target_compile_options(halo3_data PRIVATE -fno-exceptions -fno-rtti -fno-threadsafe-statics -include "${HALO3_PORT}/sdk/runtime/port_abi.h")
+if(CMAKE_HOST_WIN32)
+  # A Windows host compiles the host code against Visual Studio's CRT headers, which deprecate the plain C library
+  # (fopen, getenv) and declare it dllimport; release builds never see them. Warn, but don't stop the build.
+  target_compile_options(halo3_runtime PRIVATE -Wno-error)
+  target_compile_options(halo3_data PRIVATE -Wno-error)
+endif()
 if(HALO3_PORT_TARGET STREQUAL "linux")
   # Called from the game's MS-ABI code, whose stack is only 4-byte aligned (see halo3_runtime).
   target_compile_options(halo3_data PRIVATE -mstackrealign)
@@ -266,9 +276,14 @@ file(GLOB halo3_sdk_sources CONFIGURE_DEPENDS "${HALO3_PORT}/sdk/*/*.cpp")
 list(FILTER halo3_sdk_sources EXCLUDE REGEX "/sdk/d3d/(vulkan|gpu|xenos)_[^/]*\\.cpp$")
 add_library(halo3_sdk OBJECT ${halo3_sdk_sources})
 if(CMAKE_HOST_WIN32)
-  # The device uses texture_convert.h's compiler types. The host's stdint.h
-  # pulls Visual Studio CRT declarations into the cleanroom Xbox headers.
-  set_property(SOURCE "${HALO3_PORT}/sdk/d3d/null_device.cpp" APPEND PROPERTY COMPILE_OPTIONS -nostdlibinc)
+  # These use texture_convert.h's or d3dx_decode.h's compiler types. The host's stdint.h
+  # pulls Visual Studio CRT declarations into the cleanroom Xbox headers (whose sal.h
+  # defines none of the annotations they use).
+  set_property(SOURCE
+    "${HALO3_PORT}/sdk/d3d/null_device.cpp" "${HALO3_PORT}/sdk/d3d/xgraphics.cpp"
+    "${HALO3_PORT}/sdk/d3d/d3dx_decode.cpp" "${HALO3_PORT}/sdk/d3d/d3dx_encode.cpp"
+    "${HALO3_PORT}/sdk/d3d/d3dx_image.cpp" "${HALO3_PORT}/sdk/bink/bink_read.cpp"
+    APPEND PROPERTY COMPILE_OPTIONS -nostdlibinc)
 endif()
 target_compile_definitions(halo3_sdk PRIVATE ${halo3_defines})
 target_compile_options(halo3_sdk PRIVATE ${halo3_flags} "SHELL:-include ${HALO3_PORT}/sdk/runtime/port_abi.h")
