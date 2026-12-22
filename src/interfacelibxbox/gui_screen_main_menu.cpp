@@ -362,7 +362,10 @@ void c_main_menu_screen_widget::update_main_menu()
                     menu->set_disabled_element(_main_menu_string_name, _main_menu_string_campaign);
                     menu->set_disabled_element(_main_menu_string_name, _main_menu_string_mapeditor);
                 } else {
+#if defined(_XBOX) && !defined(__clang__)
                     menu->set_disabled_element(_main_menu_string_name, _main_menu_string_leave_game);
+#endif
+                    // PC: the menu's own Quit (leave_game: fade out, then XLaunchNewImage, which ends the process) stays
                 }
                 if (get_alpha_custom_games_disabled())
                     menu->set_disabled_element(_main_menu_string_name, _main_menu_string_multiplayer);
@@ -392,6 +395,7 @@ void c_main_menu_screen_widget::update_main_menu()
 #include "tag_files/string_ids.h"
 extern const s_tag_block *port_get_screen_widget_groups(long name);
 static void gui_screen_main_menu_update_extras(c_main_menu_screen_widget &screen);
+static void gui_screen_main_menu_make_room_for_quit(c_main_menu_screen_widget &screen);
 #endif
 
 void c_main_menu_screen_widget::update(unsigned long current_milliseconds)
@@ -488,6 +492,7 @@ void c_main_menu_screen_widget::update(unsigned long current_milliseconds)
     }
 #if defined(HALO3_64BIT)
     gui_screen_main_menu_update_extras(*this);
+    gui_screen_main_menu_make_room_for_quit(*this);
 #endif
     c_gui_screen_widget::update(current_milliseconds);
 }
@@ -558,6 +563,7 @@ bool c_main_menu_screen_widget::handle_controller_input_message(const c_controll
 
 #if defined(HALO3_64BIT)
 extern "C" unsigned int port_string_id_translate(unsigned int odst_string_id); // port/data/string_id_map.h
+extern "C" unsigned int port_string_id_from_name(const char *name);
 #endif
 enum e_main_menu_odst_string_id
 {
@@ -604,6 +610,48 @@ static void gui_screen_main_menu_update_extras(c_main_menu_screen_widget &screen
         long value = NONE;
         if (data->get_string_id_value(item->get_element_handle(), _main_menu_string_name, &value) && value == name)
             gui_widget_set_alternate_state(item, alternate);
+    }
+}
+
+static void gui_screen_main_menu_move_down_to(c_gui_widget *widget, float top)
+{
+    s_runtime_core_widget_definition *core = widget->get_core_definition();
+    real_rectangle2d &bounds = core->authored_bounds;
+    if (bounds.y0 >= top)
+        return;
+    bounds.y1 += top - bounds.y0;
+    bounds.y0 = top;
+    core->current_bounds = bounds;
+    scale_and_position_rectangle_for_display_resolution(widget->get_type(), &core->current_bounds,
+        static_cast<e_widget_anchoring>(core->unknown));
+}
+
+// ODST's menu box has no room for the Quit row: the line above the Settings key crosses it. Put the line under the last
+// row, as far below it as the box's upper line is below the first row, and the keys midway between their two lines.
+// Signing in or out loads another set of keys, so this runs every update; it moves nothing twice.
+static void gui_screen_main_menu_make_room_for_quit(c_main_menu_screen_widget &screen)
+{
+    c_gui_widget *list = screen.get_child_widget(_gui_list_widget, _main_menu_string_main_menu);
+    c_gui_widget *line = screen.get_child_widget(_gui_bitmap_widget, (long)port_string_id_from_name("key_over_line"));
+    if (!list || !line)
+        return;
+    float rows_bottom = line->get_core_definition()->authored_bounds.y0;
+    for (c_gui_widget *item = gui_widget_find_child_by_name(list, _gui_list_item_widget); item;
+         item = gui_widget_get_next_list_item(item, true))
+    {
+        c_gui_widget *bar = gui_widget_find_child_by_name(item, _gui_bitmap_widget);
+        if (bar && bar->get_core_definition()->authored_bounds.y1 > rows_bottom)
+            rows_bottom = bar->get_core_definition()->authored_bounds.y1;
+    }
+    if (rows_bottom > line->get_core_definition()->authored_bounds.y0)
+        gui_screen_main_menu_move_down_to(line, rows_bottom + 3.0f);
+
+    static const long k_keys[] = { _main_menu_string_main_menu_offline, _main_menu_string_main_menu_online };
+    for (long name : k_keys)
+    {
+        c_gui_widget *keys = screen.get_child_widget(_gui_button_key_widget, name);
+        for (c_gui_widget *key = keys ? keys->get_children() : 0; key; key = key->get_next())
+            gui_screen_main_menu_move_down_to(key, line->get_core_definition()->authored_bounds.y0 + 5.0f);
     }
 }
 #endif
@@ -683,6 +731,19 @@ static __forceinline bool gui_screen_main_menu_check_blocked()
     gui_screen_campaign_select_difficulty_check_blocked(&blocked);
     return blocked;
 }
+
+#if !defined(_XBOX) || defined(__clang__)
+// The menu's leave_game item reads "Quit to Xbox Dashboard"; on PC it closes the game, so it reads "Quit".
+bool c_main_menu_screen_widget::get_string_by_string_id(long string_identifier, c_static_wchar_string<1024> *buffer)
+{
+    if (string_identifier == _main_menu_string_leave_game)
+    {
+        buffer->set(L"QUIT");
+        return true;
+    }
+    return c_gui_screen_widget::get_string_by_string_id(string_identifier, buffer);
+}
+#endif
 
 // @address 0x4a9390 ?handle_list_item_chosen@c_main_menu_screen_widget@@UAA_NPBVc_controller_input_message@@JPAVc_gui_list_item_widget@@PAVc_gui_data@@@Z
 bool c_main_menu_screen_widget::handle_list_item_chosen(

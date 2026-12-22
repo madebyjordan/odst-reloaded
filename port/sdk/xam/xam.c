@@ -10,6 +10,7 @@
 #include "../runtime/port_config.h"
 #include "../runtime/port_window.h"
 #include "guide.h"
+#include "guide_shortcut.h"
 #include "xam_profile.h"
 #include "xam_ui.h"
 
@@ -573,6 +574,7 @@ static struct {
     port_input_gamepad last;
     port_dword packet_number;
     int guide_down; // the Guide button at the last poll
+    int shortcut_held; // Back + Start opened the Guide and either is still down
     int had_input_source;
 } g_controllers[PORT_INPUT_USER_COUNT];
 static int g_keyboard_present;            // the keyboard was present at the last poll of controller 0
@@ -653,6 +655,11 @@ static int controller_state(port_dword user, port_input_gamepad *out)
     }
     port_input_gamepad keyboard, pad;
     const int has_pad = port_input_hardware_state(user, &pad, 1);
+    // Resolve this on one physical pad before merging keyboard or script input.
+    if (has_pad)
+        pad.buttons = guide_shortcut_buttons(pad.buttons, &g_controllers[user].shortcut_held);
+    else
+        g_controllers[user].shortcut_held = 0;
     const int has_keyboard = user == 0 ? port_input_keyboard_state(&keyboard) : port_input_script_state(user, &keyboard, 1);
     if (user == 0) {
         g_keyboard_present = has_keyboard;

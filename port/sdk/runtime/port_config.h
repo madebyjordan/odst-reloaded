@@ -78,6 +78,7 @@ enum port_setting {
     PORT_SETTING_KBM_PRESET,    // [input]   kbm_preset     ODST_KBM_PRESET     modern | classic                 (live)
     PORT_SETTING_CONTROLLER_RUMBLE, // [input] controller_rumble ODST_CONTROLLER_RUMBLE 1 | 0                    (live)
     PORT_SETTING_CONTROLLER_AIMING, // [input] controller_aiming ODST_CONTROLLER_AIMING original | modern          (live)
+    PORT_SETTING_GUIDE_SHORTCUT, // [input] guide_shortcut  ODST_GUIDE_SHORTCUT 0 | 1                            (live)
     // [bindings] <action> = <inputs>: one per keyboard and mouse action (kbm_bindings.h's PORT_KBM_ACTIONS, in its
     // order: PORT_SETTING_BINDING_FIRST + port_kbm_action), "space", "1, wheel", "none"; no variable (live)
     PORT_SETTING_BINDING_FIRST,
@@ -169,6 +170,7 @@ int port_config_crouch_hold(void);          // 1 hold to crouch, 0 a press toggl
 int port_config_kbm_preset(void);           // port_kbm_preset: what the bindings started from
 int port_config_controller_rumble(void);    // 1 controller rumble enabled, 0 disabled for all controllers
 int port_config_controller_aiming(void);    // 0 original (ODST's own stick response), 1 modern
+PORT_MS_ABI int port_config_guide_shortcut(void); // 1: Back + Start on a controller opens the Guide
 // [bindings]: every action's inputs as they are now (a binding halo3_odst.ini leaves out has kbm_preset's).
 void port_config_kbm_bindings(port_kbm_bindings *out);
 // Sets the bindings that differ from `bindings` (the menu's capture: port_kbm_assign on port_config_kbm_bindings).

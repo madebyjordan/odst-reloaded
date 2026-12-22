@@ -40,6 +40,9 @@ public:
     virtual void update(unsigned long time);
     virtual void post_initialize();
     virtual e_gui_location get_gui_location() const { return _gui_location_main_menu; }
+#if !defined(_XBOX) || defined(__clang__)
+    virtual bool get_string_by_string_id(long string_identifier, c_static_wchar_string<1024> *buffer);
+#endif
     void update_main_menu();
     long mode;
     char pad1a8c;

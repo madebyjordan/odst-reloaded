@@ -166,6 +166,8 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
       "original",
       "how a controller's look stick turns the view: original (ODST's own) or modern (a small round\n"
       "dead zone, even diagonals, turn acceleration only with the stick pushed right over)" },
+    { k_section_input, "guide_shortcut", "ODST_GUIDE_SHORTCUT", k_kind_flag, 1, 0, 0, 0, "0",
+      "hold Back and press Start on a controller to open the Guide" },
 #define CONFIG_BINDING_ROW(id, key, label, modern, classic) \
     { k_section_bindings, key, "", k_kind_binding, 1, 0, 0, 0, modern, "" },
     PORT_KBM_ACTIONS(CONFIG_BINDING_ROW)
@@ -246,6 +248,7 @@ static struct {
     unsigned long field_of_view; // degrees
     int centered_crosshair;
     int controller_aiming;
+    int guide_shortcut;
 } g_config_cache;
 static unsigned long field_of_view_of(const char *value);
 // A firefight_bots value: 0..3, 0 for anything else.
@@ -1328,6 +1331,9 @@ void port_config_init(void)
         __atomic_store_n(&g_config_cache.centered_crosshair, same(v, "centered") ? 1 : 0, __ATOMIC_RELAXED);
         v = g_config.locked[PORT_SETTING_CONTROLLER_AIMING] ? g_config.launch[PORT_SETTING_CONTROLLER_AIMING] : g_config.value[PORT_SETTING_CONTROLLER_AIMING];
         __atomic_store_n(&g_config_cache.controller_aiming, same(v, "modern") ? 1 : 0, __ATOMIC_RELAXED);
+        v = g_config.locked[PORT_SETTING_GUIDE_SHORTCUT] ? g_config.launch[PORT_SETTING_GUIDE_SHORTCUT] : g_config.value[PORT_SETTING_GUIDE_SHORTCUT];
+        on = flag_of(v, length_of(v));
+        __atomic_store_n(&g_config_cache.guide_shortcut, on > 0, __ATOMIC_RELAXED);
     }
     __atomic_store_n(&g_config.initialized, 1, __ATOMIC_RELEASE);
     // 6. the log
@@ -1493,6 +1499,10 @@ int port_config_set(int setting, const char *value)
                 break;
             case PORT_SETTING_CONTROLLER_AIMING:
                 __atomic_store_n(&g_config_cache.controller_aiming, same(v, "modern") ? 1 : 0, __ATOMIC_RELAXED);
+                break;
+            case PORT_SETTING_GUIDE_SHORTCUT:
+                on = flag_of(v, length_of(v));
+                __atomic_store_n(&g_config_cache.guide_shortcut, on > 0, __ATOMIC_RELAXED);
                 break;
             default:
                 break;
@@ -1793,6 +1803,12 @@ int port_config_controller_rumble(void)
     if (__builtin_expect(__atomic_load_n(&g_config.initialized, __ATOMIC_ACQUIRE), 1))
         return __atomic_load_n(&g_config_cache.controller_rumble, __ATOMIC_RELAXED);
     return flag_now(PORT_SETTING_CONTROLLER_RUMBLE, 1);
+}
+PORT_MS_ABI int port_config_guide_shortcut(void)
+{
+    if (__builtin_expect(__atomic_load_n(&g_config.initialized, __ATOMIC_ACQUIRE), 1))
+        return __atomic_load_n(&g_config_cache.guide_shortcut, __ATOMIC_RELAXED);
+    return flag_now(PORT_SETTING_GUIDE_SHORTCUT, 0);
 }
 int port_config_controller_aiming(void)
 {
