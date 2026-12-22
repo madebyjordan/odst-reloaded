@@ -726,7 +726,12 @@ bool c_player_profile_interface::get_hidden_unlockable_unlocked(long unlockable)
         unlocked = c_player_profile_ui_controller_test_flag(controller_index, 3) || c_player_profile_unlock_all_hidden_unlockables();
         break;
     case _player_profile_string_community2:
+#if !defined(_XBOX) || defined(__clang__)
+        // Sergeant Johnson: retail 0x8253d03c wants the preorder package, which is no longer available.
+        unlocked = true;
+#else
         unlocked = c_player_profile_ui_controller_test_flag(controller_index, 4) || c_player_profile_unlock_all_hidden_unlockables();
+#endif
         break;
     case _player_profile_string_community3:
         unlocked = c_player_profile_ui_controller_test_flag(controller_index, 5) || c_player_profile_unlock_all_hidden_unlockables();
