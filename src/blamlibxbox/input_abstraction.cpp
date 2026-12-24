@@ -286,6 +286,21 @@ unsigned char input_abstraction_action_down_input_frames(long controller_index, 
     return pad > keys ? pad : keys;
 }
 
+// Hold every button that is down now until it is let go, so the press that closes the PDA does nothing else in the game.
+void input_abstraction_latch_controller_buttons(long controller_index)
+{
+    if ((unsigned long)controller_index >= k_number_of_controllers)
+        return;
+    s_game_input_state *input = &input_abstraction_globals.input_states[controller_index];
+    for (long button_index = 0; button_index < 16; button_index++)
+        if (input->buttons[button_index].m_down_frames)
+            input->buttons[button_index].latch();
+    if (controller_index == _controller0)
+        for (long action_index = 0; action_index < k_input_action_count; action_index++)
+            if (g_input_abstraction_keyboard_buttons[action_index].m_down_frames)
+                g_input_abstraction_keyboard_buttons[action_index].latch();
+}
+
 void input_abstraction_trace_actions(long controller_index)
 {
     if (controller_index != 0 || !port_input_keyboard_trace())
