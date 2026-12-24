@@ -25,6 +25,7 @@ void device_groups_data_set_new_base_address(void *object);
 void device_set_animation_changed(long object_index);
 void device_group_change_only_once_more_set(long group_index, bool change_only_once_more);
 void device_set_power(long device_index, float power);
+bool device_set_position(long device_index, float position);
 void device_set_actual_position(long object_index, float position);
 void device_group_set_actual_value(long device_group_index, float value);
 void setup_device_animation_control(s_device_animation_control *control, float target_position, float duration, float acceleration_duration,
@@ -50,6 +51,7 @@ extern "C" bool device_update_animation_control(long object_index, s_device_anim
 extern bool device_groups_non_gamestate;
 
 void devices_dispose(void);
+void devices_update_flags_after_load(long);
 void devices_initialize_for_new_map(void);
 
 #endif // DEVICES_DEVICES_H

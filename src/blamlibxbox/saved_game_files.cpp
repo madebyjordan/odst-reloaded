@@ -81,6 +81,7 @@
 #include "multithreading/synchronized_value.h"
 #include "saved_games/game_state_after_load.h"
 #include "main/main_time.h"
+#include "devices/devices.h"
 #include "objects/object_broadphase.h"
 #include "camera/director.h"
 #include "physics/havok.h"
@@ -328,7 +329,7 @@ void (*g_game_state_after_load_handlers[27])(long) =
     players_remap_local_players_from_flags,
     simulation_initialize_for_saved_game,
     render_objects_reset_render_state,
-    game_state_after_load_proc_empty,
+    devices_update_flags_after_load,
     game_state_after_load_proc_empty,
     game_state_after_load_proc_empty,
     game_state_set_revert_time,

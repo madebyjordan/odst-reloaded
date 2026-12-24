@@ -76,7 +76,13 @@ static const long k_device_function_position_velocity = 505;
 static const long k_device_function_unusable = 506;
 static const long k_device_function_delay = 507;
 static const long k_device_function_not_fully_open = 581;
-static const unsigned long k_device_refresh_node_matrices_flag = 1 << 2;
+static const unsigned long k_device_close_when_depowered_flag = 1 << 2;
+static const unsigned long k_device_refresh_node_matrices_flag = 1 << 3;
+#if !defined(_XBOX) || defined(__clang__)
+// The game leaves this bit alone. Every device made with ODST's flag order has it, so a checkpoint saved before v0.3.5,
+// which kept Halo 3's order, can be told apart and brought over when it loads.
+static const unsigned long k_device_odst_flag_order_flag = 1UL << 31;
+#endif
 
 struct s_data_array;
 
@@ -281,7 +287,7 @@ bool device_has_actual_position(long object_index, long, bool *out)
     bool result = false;
     if (object_index != -1) {
         device_datum *device = (device_datum *)object_header_get(object_index)->datum;
-        if (device->device_flags & 128) {
+        if (device->device_flags & 0x100) {
             *out = true;
             result = true;
         }
@@ -299,7 +305,7 @@ void device_set_animation_changed(long object_index)
 #else
     if ((1 << device->object_type) & 0x190) {
 #endif
-        device->device_flags |= 4;
+        device->device_flags |= k_device_refresh_node_matrices_flag;
         object_wake(object_index);
     }
     for (long child_index = device->first_child_object_index; child_index != -1;
@@ -351,6 +357,19 @@ void device_set_power(long device_index, float power)
     }
 }
 
+// ODST 0x822ae198: sets a device's position group desired value and wakes it.
+bool device_set_position(long device_index, float position)
+{
+    bool changed = false;
+    if (device_index != -1) {
+        device_datum *device = (device_datum *)object_header_get(device_index)->datum;
+        if (device->position_group_index != -1)
+            changed = device_group_set_desired_value(device_index, device->position_group_index, position);
+        object_wake(device_index);
+    }
+    return changed;
+}
+
 // @address 0x358ae8 ?device_set_actual_position@@YAXJM@Z
 void device_set_actual_position(long object_index, float position)
 {
@@ -358,7 +377,7 @@ void device_set_actual_position(long object_index, float position)
         device_datum *device = (device_datum *)object_header_get(object_index)->datum;
         if (device->position_group_index != -1)
             device_group_set_actual_value(device->position_group_index, position);
-        device->device_flags |= 128;
+        device->device_flags |= 0x100;
         object_wake(object_index);
     }
 }
@@ -501,6 +520,9 @@ bool device_new(long object_index, object_placement_data *placement, bool *out_o
     device->power_and_overlay_control.cruise_velocity = 0.0f;
     device->power_and_overlay_control.final_velocity = 0.0f;
     device->power_and_overlay_control.target_position = 0.0f;
+#if !defined(_XBOX) || defined(__clang__)
+    device->device_flags |= k_device_odst_flag_order_flag;
+#endif
     return true;
 }
 
@@ -557,9 +579,9 @@ bool device_set_overlay_track(long object_index, long value)
                 device_setup_power_and_overlay_track_animation_channel(object_index, 133);
             object_wake(object_index);
             if (ok != 0)
-                state->device_flags |= 16;
+                state->device_flags |= 0x20;
             else
-                state->device_flags &= ~16;
+                state->device_flags &= ~0x20UL;
         }
     }
     return result;
@@ -705,7 +727,7 @@ extern "C" bool device_update_animation_control(long object_index, s_device_anim
         control->position = DEVICES_PIN(control->position, 0.0f, 1.0f);
         playback_ratio = control->position;
         channel->update_to_playback_ratio(playback_ratio, manager, object_animation_callback, object_index);
-        device->device_flags |= 4;
+        device->device_flags |= k_device_refresh_node_matrices_flag;
     }
     if (out_playback_ratio)
         *out_playback_ratio = playback_ratio;
@@ -741,7 +763,7 @@ extern "C" bool device_set_position_track(long device_index, long animation_name
                         matrix4x3_rotation_from_vectors(&original, &device->forward, &device->up);
                         original.position = device->position;
                         real_matrix4x3 desired = original;
-                        if (device->device_flags & 8)
+                        if (device->device_flags & 0x10)
                         {
                             c_animation_id animation_id = device->position_channel.m_animation_id;
                             float frame = device->position_channel.m_frame_position * devices_position_track_frames_to_seconds;
@@ -866,11 +888,11 @@ extern "C" bool device_set_position_track(long device_index, long animation_name
                         }
                         object_wake(device_index);
                         object_compute_node_matrices(device_index);
-                        device->device_flags |= 4;
+                        device->device_flags |= k_device_refresh_node_matrices_flag;
                         if (success != 0)
-                            device->device_flags |= 8;
+                            device->device_flags |= 0x10;
                         else
-                            device->device_flags &= ~8;
+                            device->device_flags &= ~0x10UL;
                     }
                 }
             }
@@ -1050,7 +1072,7 @@ extern "C" void device_update_portals(long object_index)
     s_machine_definition *definition = (s_machine_definition *)tag_get(0, device->definition);
     bool active = false;
     if (device->position_group_index != -1) {
-        bool present = ((device->device_flags & 0x100) != 0 &&
+        bool present = ((device->device_flags & 0x200) != 0 &&
                            datum_get<s_device_group_datum>(g_device_groups_data, device->position_group_index)->actual_value != 0.0f) ||
             device->device_position != 0.0f;
         active = present;
@@ -1078,8 +1100,8 @@ static void devices_initialize_attached_controls(const device_datum *device)
             if (control->power_group_index == NONE)
                 control->power_group_index = devices_datum_new_with_value(1.0f, 0, child_index);
             else
-                control->device_flags = (control->device_flags & ~k_device_refresh_node_matrices_flag) |
-                    (device->device_flags & k_device_refresh_node_matrices_flag);
+                control->device_flags = (control->device_flags & ~k_device_close_when_depowered_flag) |
+                    (device->device_flags & k_device_close_when_depowered_flag);
             control->position_group_index = device->position_group_index;
             if (control->position_group_index == NONE)
                 control->position_group_index = devices_datum_new_with_value(0.0f, 0, child_index);
@@ -1091,6 +1113,43 @@ static void devices_initialize_attached_controls(const device_datum *device)
         child_index = child->next_object_index;
     }
 }
+
+#if !defined(_XBOX) || defined(__clang__)
+// Brings the devices of a checkpoint saved before v0.3.5 to ODST's flag order: bits 2 to 8 were one lower, and the
+// placement's close-when-depowered and door flags were not read.
+void devices_update_flags_after_load(long)
+{
+    c_object_iterator<device_datum> iterator;
+    iterator.begin(_object_mask_device, 0);
+    while (iterator.next())
+    {
+        device_datum *device = iterator.get_datum();
+        if ((device->device_flags & k_device_odst_flag_order_flag) != 0)
+            continue;
+        // A control that came with its machine takes the machine's placement.
+        const object_datum *placed = device;
+        if (placed->scenario_datum_index == NONE && placed->parent_object_index != NONE)
+            placed = object_get(placed->parent_object_index);
+        const s_scenario_device_placement *placement = 0;
+        if (placed->scenario_datum_index != NONE && ((1UL << placed->object_type) & _object_mask_device) != 0)
+            placement = (const s_scenario_device_placement *)placed->object_identifier.find_scenario_object_from_scenario(
+                global_scenario, 0);
+        unsigned long flags = (device->device_flags & 3) | ((device->device_flags & 0x1fc) << 1) | k_device_odst_flag_order_flag;
+        if (placement != 0 && (placement->device_flags & 0x20) != 0)
+            flags |= k_device_close_when_depowered_flag;
+        device->device_flags = flags;
+        if (placement != 0 && placed == device && device->object_type == _object_type_machine)
+        {
+            s_machine_datum *machine = (s_machine_datum *)device;
+            unsigned long machine_flags = ((const s_scenario_machine *)placement)->flags;
+            if ((machine_flags & 0x80) != 0)
+                machine->machine_flags.set(_machine_flag_8, true);
+            if ((machine_flags & 0x100) != 0)
+                machine->machine_flags.set(_machine_flag_9, true);
+        }
+    }
+}
+#endif
 
 // @address 0x358e98 ?device_place@@YAXJPAUs_scenario_device@@@Z
 void device_place(long object_index, s_scenario_device *scenario_device)
@@ -1111,9 +1170,11 @@ void device_place(long object_index, s_scenario_device *scenario_device)
         device->device_flags |= 1;
     if (scenario_device->device_flags & 0x10)
         device->device_flags |= 2;
+    if (scenario_device->device_flags & 0x20)
+        device->device_flags |= k_device_close_when_depowered_flag;
     device_setup_position_animation_channel(object_index, 132);
     device_setup_power_and_overlay_track_animation_channel(object_index, 133);
-    device->device_flags |= 0x80;
+    device->device_flags |= 0x100;
     devices_initialize_attached_controls(device);
 }
 
@@ -1260,7 +1321,8 @@ bool device_update(long object_index)
     }
 
     bool door_tested = false;
-    if (!(device->machine_flags.get_unsafe() & 1) && definition->type == 0)
+    // ODST 0x820fa0e0: also test proximity for _machine_flag_9 (0x200) doors so open manual doors stay open until units leave.
+    if ((!(device->machine_flags.get_unsafe() & 1) || (device->machine_flags.get_unsafe() & 0x200)) && definition->type == 0)
     {
         result = true;
         if (((game_time_globals->time + object_index) & 3) == 0 && !devices_update_game_is_predicted())
@@ -1369,9 +1431,9 @@ bool device_compute_function_value(long object_index, long function, long index,
     case k_device_function_position_velocity:
         if (device->position_velocity != 0.0f)
         {
-            if ((device->device_flags & 8))
+            if ((device->device_flags & 0x10))
             {
-                if (!(device->device_flags & 32) && fabsf(device->position_control.cruise_velocity) >= 0.0001f)
+                if (!(device->device_flags & 0x40) && fabsf(device->position_control.cruise_velocity) >= 0.0001f)
                     value = fabsf(device->position_velocity) / fabsf(device->position_control.cruise_velocity);
             }
             else if (fabsf(definition->position_transition_time) >= 0.0001f)
