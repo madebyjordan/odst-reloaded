@@ -5159,6 +5159,21 @@ void players_queue_pda_zoom(long player_index, bool zoom_in)
     if (slot < NUMBEROF(g_pda_zoom))
         __atomic_fetch_or(&g_pda_zoom[slot], zoom_in ? 1u : 2u, __ATOMIC_RELEASE);
 }
+
+// The menus start every campaign as a hosted game, even for one player. Local keys may answer the PDA tutorial
+// unless someone plays on another machine, whose copy of the script would not see them.
+static bool players_are_all_on_this_machine()
+{
+    c_player_data_iterator<player_datum> iterator;
+    iterator.begin(player_data);
+    while (iterator.next()) {
+        const player_datum *player = iterator.get_datum();
+        if (TEST_BIT(player->flags, 0) && !TEST_BIT(player->flags, 1) &&
+            !VALID_INDEX(players_remap_get_input_controller(iterator.iterator.index), k_number_of_controllers))
+            return false;
+    }
+    return true;
+}
 #endif
 
 // Read the player's simulation action and its own local controls before gameplay inhibition.
@@ -5398,7 +5413,8 @@ void players_update_before_game(const simulation_update *update)
                 const unsigned int wheel = absolute_index < NUMBEROF(g_pda_zoom) ?
                     __atomic_exchange_n(&g_pda_zoom[absolute_index], 0u, __ATOMIC_ACQ_REL) : 0;
                 const bool kbm_pda = controller == _controller0 && (wheel || port_input_last_source_is_kbm()) &&
-                    !campaign_prompt_input::synchronized(game_globals->options) && pda_screen_is_open(player_index);
+                    (!campaign_prompt_input::synchronized(game_globals->options) || players_are_all_on_this_machine()) &&
+                    pda_screen_is_open(player_index);
 #endif
                 reserved_action = players_sample_action_tests(players_globals->action_tests[absolute_index], *action,
                     input_abstraction_globals.input_states[controller], keyboard

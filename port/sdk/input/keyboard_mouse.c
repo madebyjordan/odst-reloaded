@@ -1347,7 +1347,7 @@ PORT_MS_ABI int port_input_kbm_stick_label(int look, char *out, unsigned capacit
     out[0] = 0;
     for (unsigned i = 0; i < count; ++i) {
         if (look)
-            parts[i] = camera ? "Mouse" : 0;
+            parts[i] = camera ? "Mouse" : port_kbm_menu_context(port_input_keyboard_role()) ? "Wheel" : 0;
         else
             parts[i] = port_input_kbm_control_label(camera ? movement[i] : navigation[i]);
         if (!parts[i]) return 0;
